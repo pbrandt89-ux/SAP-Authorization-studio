@@ -8,14 +8,19 @@ Application web d'aide à la conception des autorisations **SAP S/4HANA Cloud Pu
 
 Tout le reste (affectation des utilisateurs, déploiement, launchpad, licences, SoD, visualisation) est secondaire et ne doit avancer que s'il sert cette proposition. En cas de doute sur une priorité, demander.
 
-### Livrable attendu par persona (hypothèse v1, à confirmer)
-- la liste des rôles métiers proposés, avec leurs catalogues ;
-- la justification de chaque rôle (template d'origine, catalogues retenus et retirés, et pourquoi) ;
-- l'impact licence (catégorie FUE déclenchée et catalogue déclencheur) et les conflits SoD.
-Plus tard : export pour recréer les rôles dans SAP (Maintain Business Roles), déclinaison maître / dérivés par structure organisationnelle.
+### Entrée : les personas (décidé le 08/12/2026)
+Les personas sont fournis par **import d'un fichier Excel** ou d'une **liste simple dans un fichier texte**, depuis l'application web.
+Format proposé (à valider avec l'utilisateur avant de figer) :
+- **Excel** : une ligne par persona. Colonnes : `Persona` (obligatoire), `Description` (facultatif), `Template` (facultatif, un ou plusieurs ID SAP_BR_* séparés par `,`), `Country` (facultatif, code ISO).
+- **Texte** : une ligne par persona, `Persona` seul, ou `Persona;Template[,Template]` .
+- Sans template fourni, l'outil **propose** le ou les templates les plus proches (rapprochement du libellé du persona avec les noms de templates, puis IA en option) ; le consultant valide avant toute proposition de rôles. Un persona non rapproché est signalé, jamais ignoré en silence.
 
-### Question ouverte n° 1 : comment les personas sont-ils fournis ?
-Non tranché. Options envisagées : description libre (l'IA rapproche des templates / catalogues), import d'une liste (Excel), choix d'un ou plusieurs templates SAP comme point de départ, ou une combinaison. **Poser la question à l'utilisateur avant de coder l'écran de saisie des personas.** Le moteur de proposition doit fonctionner quelle que soit la source (un persona = un ensemble de templates de référence + un périmètre).
+### Sortie : livrables par persona (décidé le 08/12/2026)
+1. **La liste des rôles métiers proposés, avec les catalogues qu'ils contiennent.**
+2. **Le niveau de licence obtenu** (pour le persona et pour chaque rôle).
+3. **L'analyse des catalogues qui font monter le niveau de licence** (catalogues « déclencheurs » : lesquels, dans quel rôle, et l'alternative moins chère si elle existe).
+4. Une autre analyse, dont l'intitulé est **à préciser avec l'utilisateur** (son message s'est interrompu ; SoD probable).
+Plus tard : export pour recréer les rôles dans SAP (Maintain Business Roles), déclinaison maître / dérivés.
 
 ## Principes non négociables
 1. **Moindre privilège** : uniquement les accès nécessaires.
@@ -82,7 +87,7 @@ Constats utiles : presque tous les templates contiennent un catalogue Advanced (
 
 ## Décisions et points ouverts
 Décisions D1–D17 détaillées dans `docs/cadrage.md`. Points ouverts principaux :
-- source des personas (voir plus haut) ; livrable exact par persona ;
+- format exact du fichier de personas ; intitulé de la seconde analyse attendue ;
 - règle de découpage et convention de nommage des rôles ;
 - release réelle du tenant pilote (2608 probable) ;
 - pondération FUE du contrat pilote (défaut 1 / 0,2 / 1/30) ; modèle PUPM (second client) ;
