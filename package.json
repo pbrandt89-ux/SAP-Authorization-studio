@@ -1,0 +1,38 @@
+{
+  "name": "authorization-design-studio",
+  "version": "0.1.0",
+  "description": "Authorization Design Studio - POC (SAP S/4HANA Cloud Public Edition)",
+  "private": true,
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@sap/cds": "^9",
+    "exceljs": "^4",
+    "express": "^4",
+    "pdf-parse": "^1.1.4"
+  },
+  "devDependencies": {
+    "@cap-js/cds-test": "^0",
+    "@cap-js/sqlite": "^2"
+  },
+  "scripts": {
+    "start": "cds-serve",
+    "watch": "cds watch",
+    "import": "node scripts/import.js",
+    "test": "node --test test/*.test.js"
+  },
+  "cds": {
+    "requires": {
+      "db": {
+        "kind": "sqlite",
+        "credentials": {
+          "url": "db/ads.sqlite"
+        }
+      },
+      "[production]": {
+        "db": {
+          "kind": "hana"
+        }
+      }
+    }
+  }
+}

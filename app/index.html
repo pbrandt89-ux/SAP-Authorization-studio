@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Authorization Design Studio – POC</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --line:#e3e2dc; --txt:#1f1f1d; --muted:#6b6a65;
+    --p:#534AB7; --p-bg:#EEEDFE; --r:#0F6E56; --r-bg:#E1F5EE; --c:#5F5E5A; --c-bg:#F1EFE8; --a:#185FA5; --a-bg:#E6F1FB;
+    --warn:#854F0B; --warn-bg:#FAEEDA; --bad:#A32D2D; --bad-bg:#FCEBEB; }
+  * { box-sizing: border-box }
+  body { margin:0; font:14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--txt) }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5 }
+  header h1 { font-size:16px; font-weight:600; margin:0 }
+  header .dossier { color:var(--muted) }
+  .seg button { border:1px solid var(--line); background:var(--card); padding:5px 12px; cursor:pointer; font:inherit }
+  .seg button:first-child { border-radius:6px 0 0 6px } .seg button:last-child { border-radius:0 6px 6px 0 }
+  .seg button.on { background:#1f1f1d; color:#fff; border-color:#1f1f1d }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 340px; gap:16px; padding:16px 20px }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:12px }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px }
+  .kpi b { display:block; font-size:20px; font-weight:600 } .kpi span { color:var(--muted); font-size:12px }
+  .search { position:relative }
+  .search input { width:100%; padding:9px 12px; border:1px solid var(--line); border-radius:8px; font:inherit }
+  .res { position:absolute; left:0; right:0; top:42px; background:var(--card); border:1px solid var(--line); border-radius:8px; max-height:340px; overflow:auto; z-index:4; box-shadow:0 8px 24px rgba(0,0,0,.08) }
+  .res .hd { padding:6px 12px 2px; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em }
+  .res .it { padding:6px 12px; cursor:pointer } .res .it:hover { background:#f1f0ec }
+  .res .it small { color:var(--muted) }
+  .chips { margin:10px 0 4px; min-height:4px } .chip { display:inline-flex; gap:6px; align-items:center; font-size:12px; padding:3px 9px; border-radius:6px; margin:0 6px 6px 0 }
+  .chip a { cursor:pointer; font-weight:600 }
+  .toolbar { display:flex; gap:14px; align-items:center; color:var(--muted); font-size:13px; margin:6px 0 10px; flex-wrap:wrap }
+  .legend i { display:inline-block; width:16px; height:10px; border:1px solid #888; border-radius:3px; vertical-align:-1px; margin-right:4px }
+  #graph { overflow:auto; max-height:calc(100vh - 290px); border-top:1px solid var(--line); padding-top:8px }
+  svg text { font-size:12px; pointer-events:none }
+  .side h3 { font-size:14px; margin:0 0 8px } .side .muted { color:var(--muted) } .side table { width:100%; border-collapse:collapse; font-size:13px }
+  .side td { padding:3px 0; vertical-align:top } .side td:last-child { text-align:right }
+  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:5px; margin:1px 2px 1px 0 }
+  .sod { background:var(--bad-bg); color:var(--bad); border-radius:8px; padding:8px 10px; margin:6px 0; font-size:13px }
+  .hint { background:var(--warn-bg); color:var(--warn); border-radius:8px; padding:8px 10px; margin:6px 0; font-size:13px }
+  .empty { color:var(--muted); padding:30px; text-align:center }
+  @media (max-width:900px) { main { grid-template-columns:minmax(0,1fr) } .kpis { grid-template-columns:repeat(2,minmax(0,1fr)) } header { flex-wrap:wrap } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Authorization Design Studio</h1>
+  <span class="dossier" id="dossier">…</span>
+  <span style="flex:1"></span>
+  <span class="muted" style="color:var(--muted)">Système</span>
+  <div class="seg" id="envs"></div>
+</header>
+<main>
+  <section>
+    <div class="kpis" id="kpis"></div>
+    <div class="card">
+      <div class="search">
+        <input id="q" placeholder="Rechercher un profil, rôle, catalogue, app ou utilisateur (code ou libellé, en anglais pour le référentiel SAP)" autocomplete="off">
+        <div class="res" id="res" hidden></div>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="toolbar">
+        <label><input type="checkbox" id="showApps" checked> Afficher les apps</label>
+        <span id="counts"></span>
+        <span style="flex:1"></span>
+        <span class="legend"><i></i>Déployé <i style="border-style:dashed"></i>Conçu, pas encore déployé sur ce système</span>
+      </div>
+      <div id="graph"></div>
+    </div>
+  </section>
+  <aside class="side card" id="side"><div class="muted">Cliquez un élément du schéma pour isoler son chemin et voir son détail.</div></aside>
+</main>
+<script>
+const API = '/analysis'
+const LAYERS = [['Profils', 'PROFILE', '--p'], ['Rôles', 'ROLE', '--r'], ['Catalogues', 'CATALOG', '--c'], ['Apps', 'APP', '--a']]
+const TYPE_LABEL = { PROFILE: 'Profil', ROLE: 'Rôle', CATALOG: 'Catalogue', APP: 'App', USER: 'Utilisateur' }
+const TYPE_VAR = { PROFILE: '--p', ROLE: '--r', CATALOG: '--c', APP: '--a', USER: '--warn' }
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim()
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const fn = window.LOCAL_API ? (name, params = {}) => window.LOCAL_API.fn(name, params) : async (name, params = {}) => {
+  const p = Object.entries(params).map(([k, v]) => typeof v === 'number' ? `${k}=${v}` : `${k}='${String(v ?? '').replace(/'/g, "''")}'`).join(',')
+  const r = await fetch(`${API}/${name}(${p})`)
+  if (!r.ok) throw new Error((await r.json()).error?.message || r.statusText)
+  const j = await r.json()
+  return typeof j.value === 'string' ? JSON.parse(j.value) : j.value
+}
+
+let env = 'DESIGN', roots = [], data = null, focus = null
+
+async function init () {
+  if (window.LOCAL_API) await window.LOCAL_API.ready
+  const [settings, envs] = window.LOCAL_API ? window.LOCAL_API.dossier() : await Promise.all([
+    fetch('/design/DossierSettings').then(r => r.json()),
+    fetch('/design/Environments?$orderby=ID').then(r => r.json())
+  ])
+  document.getElementById('dossier').textContent = 'Dossier ' + (settings.value[0]?.name || '—')
+  const order = ['DEV', 'TEST', 'PROD']
+  const list = ['DESIGN', ...envs.value.map(e => e.ID).sort((a, b) => order.indexOf(a) - order.indexOf(b))]
+  const seg = document.getElementById('envs')
+  seg.innerHTML = list.map(e => `<button data-e="${e}">${e === 'DESIGN' ? 'Design cible' : e}</button>`).join('')
+  seg.onclick = e => { if (e.target.dataset.e) { env = e.target.dataset.e; load() } }
+  await kpis()
+  load()
+}
+
+async function kpis () {
+  const s = await fn('licenseSummary')
+  const cats = Object.entries(s.byCategory).map(([k, v]) => `${v} ${k}`).join(' · ') || '—'
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi"><b>${s.users}</b><span>Utilisateurs</span></div>
+    <div class="kpi"><b>${s.totalFue}</b><span>FUE (${s.licenseModel}) · ${cats}</span></div>
+    <div class="kpi"><b>${s.upgradeTriggers.length}</b><span>Catalogues « déclencheurs » isolés</span></div>
+    <div class="kpi"><b style="color:${s.sodConflicts ? css('--bad') : 'inherit'}">${s.sodConflicts}</b><span>Conflits SoD (règles d'exemple)</span></div>`
+}
+
+async function load () {
+  document.querySelectorAll('#envs button').forEach(b => b.classList.toggle('on', b.dataset.e === env))
+  document.getElementById('graph').innerHTML = '<div class="empty">Chargement…</div>'
+  data = await fn('graph', { roots: roots.map(r => `${r.type}:${r.id}`).join(','), environment: env })
+  focus = null
+  render()
+  const g = document.getElementById('graph'); g.scrollTop = 0; g.scrollLeft = 0
+}
+
+function render () {
+  const showApps = document.getElementById('showApps').checked
+  const nodes = data.nodes.filter(n => showApps || n.type !== 'APP')
+  const ids = new Set(nodes.map(n => n.id))
+  const links = data.links.filter(l => ids.has(l.source) && ids.has(l.target))
+  const on = focus ? pathOf(focus, links) : null
+  const hl = new Set(data.highlighted)
+  const W = 260, H = 26, GAP = 34, X = [0, 270, 540, 810]
+  const pos = {}, perLayer = [0, 0, 0, 0]
+  const sorted = [...nodes].sort((a, b) => a.layer - b.layer || a.label.localeCompare(b.label))
+  for (const n of sorted) { pos[n.id] = { x: X[n.layer], y: 30 + perLayer[n.layer] * GAP }; perLayer[n.layer]++ }
+  const height = 40 + Math.max(1, ...perLayer) * GAP
+  document.getElementById('counts').textContent = LAYERS.map(([l], i) => `${perLayer[i]} ${l.toLowerCase()}`).join(' · ')
+  if (!nodes.length) { document.getElementById('graph').innerHTML = '<div class="empty">Aucun élément pour cette recherche sur ce système.</div>'; return }
+  let s = `<svg viewBox="0 0 ${X[3] + W + 4} ${height}" style="width:100%;min-width:760px;height:auto" xmlns="http://www.w3.org/2000/svg">`
+  s += LAYERS.map(([l], i) => `<text x="${X[i] + W / 2}" y="16" text-anchor="middle" fill="${css('--muted')}">${l} (${perLayer[i]})</text>`).join('')
+  const nd = new Map(nodes.map(n => [n.id, n]))
+  for (const l of links) {
+    const a = pos[l.source], b = pos[l.target]
+    const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2, m = (x1 + x2) / 2
+    const dim = on && !(on.has(l.source) && on.has(l.target))
+    const dash = nd.get(l.source).notDeployed || nd.get(l.target).notDeployed
+    s += `<path d="M${x1} ${y1} C${m} ${y1} ${m} ${y2} ${x2} ${y2}" fill="none" stroke="#9a998f" stroke-width="1" ${dash ? 'stroke-dasharray="4 3"' : ''} opacity="${dim ? 0.08 : 0.55}"/>`
+  }
+  for (const n of sorted) {
+    const p = pos[n.id], v = LAYERS[n.layer][2]
+    const dim = on && !on.has(n.id)
+    const badge = n.type === 'ROLE' ? ({ LEADING: ' · maître', DERIVED: ' · dérivé' }[n.roleType] || '') + (n.shared ? ' · partagé' : '')
+      : n.type === 'CATALOG' ? ` · ${n.priceCategory || '?'}${n.readOnly ? ' · RO' : ''}${n.deprecated ? ' · obsolète' : ''}` : ''
+    const full = n.label + badge, label = full.length > 36 ? full.slice(0, 35) + "…" : full
+    s += `<g data-id="${n.id}" style="cursor:pointer" opacity="${dim ? 0.22 : 1}">
+      <title>${esc(n.name || n.label)}${n.appCount ? ' – ' + n.appCount + ' apps' : ''}${n.notDeployed ? ' – non déployé sur ' + data.environment : ''}</title>
+      <rect x="${p.x}" y="${p.y}" width="${W}" height="${H}" rx="5" fill="${css(v + '-bg')}" fill-opacity="${n.notDeployed ? 0.4 : 1}"
+        stroke="${css(v)}" stroke-width="${hl.has(n.id) || focus === n.id ? 2 : 0.7}" ${n.notDeployed ? 'stroke-dasharray="4 3"' : ''}/>
+      <text x="${p.x + 8}" y="${p.y + 17}" fill="${css(v)}">${esc(label)}</text></g>`
+  }
+  s += '</svg>'
+  const g = document.getElementById('graph')
+  g.innerHTML = s
+  g.querySelectorAll('g[data-id]').forEach(el => el.onclick = () => { focus = focus === el.dataset.id ? null : el.dataset.id; render(); detail(nd.get(el.dataset.id)) })
+}
+
+function pathOf (id, links) {
+  const s = new Set([id])
+  for (const dir of ['down', 'up']) {
+    let f = [id]
+    while (f.length) {
+      const n = []
+      for (const l of links) {
+        const [from, to] = dir === 'down' ? [l.source, l.target] : [l.target, l.source]
+        if (f.includes(from) && !s.has(to)) { s.add(to); n.push(to) }
+      }
+      f = n
+    }
+  }
+  return s
+}
+
+async function detail (n) {
+  const side = document.getElementById('side')
+  if (!n || !focus) { side.innerHTML = '<div class="muted">Cliquez un élément du schéma pour isoler son chemin et voir son détail.</div>'; return }
+  let h = `<h3>${TYPE_LABEL[n.type]} · ${esc(n.label)}</h3><div class="muted">${esc(n.name || '')}</div><table>`
+  if (n.type === 'ROLE') h += row('Type', n.roleType) + (n.leadingRole ? row('Rôle maître', n.leadingRole) : '') + row('Partagé entre profils', n.shared ? 'oui' : 'non')
+  if (n.type === 'CATALOG') h += row('Catégorie de prix', n.priceCategory) + row('Composant SAP', n.component || '—') + row('Lecture seule', n.readOnly ? 'oui' : 'non') + row('Apps du catalogue', n.appCount) + row('Utilisé dans le design', n.inDesign ? 'oui' : 'non')
+    + (n.deprecated ? row('Statut', 'obsolète') : '') + (n.isCustom ? row('Origine', 'catalogue client') : '')
+  if (data.environment !== 'DESIGN' && (n.type === 'ROLE' || n.type === 'PROFILE')) h += row('Statut sur ' + data.environment, n.notDeployed ? 'non déployé' : 'déployé')
+  h += '</table>'
+  if (n.type === 'APP') {
+    h += '<p class="muted">Catalogues possibles (du moins cher au plus cher) :</p>'
+    try {
+      const o = await fn('catalogOptionsForApp', { app: n.key })
+      for (const v of o.variants) h += `<div style="margin:6px 0"><b>${esc(v.id)}</b> <span class="muted">${esc(v.name)}</span><br>→ recommandé : ${esc(v.recommended || '—')}</div>`
+      h += '<table>' + o.options.slice(0, 8).map(x => row(`${esc(x.catalog)}<br><span class="muted">${x.otherApps} autres apps · ${x.restrictionTypes} types de restriction${x.readOnly ? ' · lecture seule' : ''}${x.deprecated ? ' · obsolète' : ''}</span>`, x.priceCategory)).join('') + '</table>'
+    } catch (e) { h += `<p>${esc(e.message)}</p>` }
+  }
+  side.innerHTML = h
+}
+const row = (k, v) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`
+
+async function userPanel (id) {
+  const u = await fn('userAnalysis', { user: id })
+  let h = `<h3>Utilisateur · ${esc(u.name || u.user)}</h3><table>${row('Licence (' + u.licenseModel + ')', u.category || '—')}${row('FUE', u.fue)}${row('Rôles', u.roles.length)}${row('Catalogues', u.catalogs)}</table>`
+  if (u.singleTrigger) h += `<div class="hint">Un seul catalogue porte la catégorie ${esc(u.category)} : ${esc(u.triggers[0].catalog)}. Piste d'optimisation.</div>`
+  else if (u.triggers.length) h += `<p class="muted">${u.triggers.length} catalogues ${esc(u.category)} (ex. ${esc(u.triggers.slice(0, 3).map(t => t.catalog).join(', '))}).</p>`
+  for (const s of u.sod) h += `<div class="sod"><b>${esc(s.severity)}</b> ${esc(s.name)}<br><span>${esc(s.catalogA)} × ${esc(s.catalogB)}</span></div>`
+  document.getElementById('side').innerHTML = h
+}
+
+// ---------- recherche multi-objets
+const q = document.getElementById('q'), res = document.getElementById('res')
+let timer
+q.oninput = () => {
+  clearTimeout(timer)
+  const v = q.value.trim()
+  if (v.length < 2) { res.hidden = true; return }
+  timer = setTimeout(async () => {
+    const hits = await fn('search', { q: v, types: 'PROFILE,ROLE,CATALOG,APP,USER', top: 8 })
+    const groups = ['PROFILE', 'ROLE', 'CATALOG', 'APP', 'USER'].map(t => [t, hits.filter(h => h.type === t && !roots.some(r => r.type === t && r.id === h.id))]).filter(([, l]) => l.length)
+    res.innerHTML = groups.length ? groups.map(([t, l]) => `<div class="hd">${TYPE_LABEL[t]} (${l.length})</div>` +
+      l.map(h => `<div class="it" data-t="${t}" data-id="${esc(h.id)}" data-l="${esc(h.label)}">${esc(t === 'PROFILE' ? h.label : h.id)} <small>${esc(t === 'PROFILE' ? '' : h.label || '')}${h.info ? ' · ' + esc(h.info) : ''}</small></div>`).join('')).join('')
+      : '<div class="hd">Aucun résultat</div>'
+    res.hidden = false
+  }, 200)
+}
+res.onclick = e => {
+  const it = e.target.closest('.it'); if (!it) return
+  roots.push({ type: it.dataset.t, id: it.dataset.id, label: it.dataset.l })
+  if (it.dataset.t === 'APP') document.getElementById('showApps').checked = true
+  q.value = ''; res.hidden = true; chips(); load()
+  if (it.dataset.t === 'USER') userPanel(it.dataset.id)
+}
+document.addEventListener('click', e => { if (!e.target.closest('.search')) res.hidden = true })
+function chips () {
+  document.getElementById('chips').innerHTML = roots.map((r, i) => {
+    const v = TYPE_VAR[r.type]
+    return `<span class="chip" style="background:${css(v + '-bg')};color:${css(v)}">${TYPE_LABEL[r.type]} · ${esc(r.type === 'PROFILE' ? r.label : r.id)} <a data-i="${i}" title="Retirer">×</a></span>`
+  }).join('') + (roots.length ? '<button id="clr">Effacer la recherche</button>' : '')
+  document.querySelectorAll('.chip a').forEach(a => a.onclick = () => { roots.splice(+a.dataset.i, 1); chips(); load() })
+  const c = document.getElementById('clr'); if (c) c.onclick = () => { roots = []; chips(); load() }
+}
+document.getElementById('showApps').onchange = render
+init().catch(e => { document.getElementById('graph').innerHTML = `<div class="empty">${esc(e.message)}</div>` })
+</script>
+</body>
+</html>

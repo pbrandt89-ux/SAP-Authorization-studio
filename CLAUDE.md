@@ -1,0 +1,94 @@
+# Authorization Design Studio – instructions pour Claude Code
+
+Application web d'aide à la conception des autorisations **SAP S/4HANA Cloud Public Edition**, pour un cabinet de conseil qui gère plusieurs clients. Langue de travail : **français** (interface, commentaires, documentation). Les données SAP (codes, libellés) restent en anglais.
+
+## PRIORITÉ ABSOLUE (recadrage du 08/12/2026)
+
+> L'application doit **PROPOSER des rôles métiers (business roles) selon les profils (personas) et selon les templates SAP** (Business Role Templates SAP_BR_*).
+
+Tout le reste (affectation des utilisateurs, déploiement, launchpad, licences, SoD, visualisation) est secondaire et ne doit avancer que s'il sert cette proposition. En cas de doute sur une priorité, demander.
+
+### Livrable attendu par persona (hypothèse v1, à confirmer)
+- la liste des rôles métiers proposés, avec leurs catalogues ;
+- la justification de chaque rôle (template d'origine, catalogues retenus et retirés, et pourquoi) ;
+- l'impact licence (catégorie FUE déclenchée et catalogue déclencheur) et les conflits SoD.
+Plus tard : export pour recréer les rôles dans SAP (Maintain Business Roles), déclinaison maître / dérivés par structure organisationnelle.
+
+### Question ouverte n° 1 : comment les personas sont-ils fournis ?
+Non tranché. Options envisagées : description libre (l'IA rapproche des templates / catalogues), import d'une liste (Excel), choix d'un ou plusieurs templates SAP comme point de départ, ou une combinaison. **Poser la question à l'utilisateur avant de coder l'écran de saisie des personas.** Le moteur de proposition doit fonctionner quelle que soit la source (un persona = un ensemble de templates de référence + un périmètre).
+
+## Principes non négociables
+1. **Moindre privilège** : uniquement les accès nécessaires.
+2. **Granularité** : plusieurs petits rôles plutôt qu'un gros rôle fourre-tout.
+3. **Jamais de fusion de rôles** (ni par le code, ni par l'IA). Un besoin commun à plusieurs personas = **le même rôle partagé** entre personas (relation persona ↔ rôle N:N). L'IA peut proposer des **découpages**, jamais des fusions.
+4. **Traçabilité** : chaque rôle proposé garde ses sources (template, catalogues, motif de chaque retrait).
+5. **Sources fiables uniquement** : données structurées SAP + décisions du consultant. Les BPMN Signavio ont été **abandonnés** (risque de propager des erreurs).
+6. **L'IA propose et explique, le consultant décide.**
+
+## Vocabulaire
+- **Dossier client** : un client du cabinet (pas une société de la structure organisationnelle). Chaque dossier a ses environnements **DEV / TEST / PROD**. Cible : 1 dossier = 1 tenant (multitenancy CAP), donc pas de colonne « dossier » dans les tables.
+- **Persona / profil** : population métier (ex. comptable fournisseurs). Un persona combine des rôles granulaires.
+- **Types de rôles** : Simple (standalone), Maître (leading : définit catalogues / apps), Dérivé (hérite des catalogues du maître, ne fait varier que les restrictions selon la structure organisationnelle), Administrateur / Expert, Key User.
+- **App** (ce que voit l'utilisateur, ID Fiori / code transaction) ≠ **IAM App** (variante d'autorisation portée par les catalogues, ex. F0842A_TRAN = gérer, F0842A_08_TRAN = afficher).
+
+## Stack
+- SAP CAP Node.js (`@sap/cds` 9), SQLite en local, **SAP HANA Cloud sur SAP BTP** en cible. Multitenancy (`@sap/cds-mtxs`) après le POC : ne jamais écrire de requête qui croise des dossiers.
+- IA cible : SAP AI Core / Generative AI Hub ; le contexte envoyé à l'IA est limité au dossier en cours.
+- Front actuel : une page HTML/JS simple (`app/index.html`) ; cible Fiori Elements / UI5.
+
+## Commandes
+```bash
+npm install
+node scripts/import.js --reset --dir <dossier d'exports> --release 2608 --scope "<scope>.pdf" --env DEV --dossier WAGA
+node scripts/seed-demo.js      # données FICTIVES : usage du scoping, 3 profils, maître/dérivés, 5 utilisateurs, 3 règles SoD
+npm start                      # http://localhost:4004/index.html
+npm test                       # node --test (9 tests)
+node scripts/export-static.js  # version statique de l'interface dans dist/
+```
+`scripts/import.js` est un outil de développement : **en cible, les imports se font dans l'application web** (dépôt de fichiers, reconnaissance par en-têtes, aperçu, validation, historique).
+
+## Arborescence
+- `db/library.cds` : bibliothèque SAP partagée par release (templates, catalogues, apps / IAM apps, restrictions, scope items, catégories de prix, règles SoD).
+- `db/dossier.cds` : données d'un dossier (paramètres, environnements, scoping qualifié, profils, rôles, restrictions, utilisateurs, état par système).
+- `srv/services.cds` : `LibraryService` (lecture), `DesignService`, `AnalysisService`.
+- `srv/analysis-service.js` : recherche, graphe, licences FUE + SoD, options de catalogue pour une app, **proposition de profils / rôles** (`proposeProfiles`, `applyProposal`) — point de départ du moteur prioritaire.
+- `scripts/` : import, démo, export statique, `local-api.js` (réimplémentation navigateur pour la version statique).
+- `docs/` : cadrage et analyses (lire `docs/cadrage.md` et `docs/analyse-extractions-iam.md` avant de modifier le modèle).
+
+## Données sources (exports SAP, **en anglais obligatoirement**)
+Reconnus par leurs en-têtes, jamais par le nom de fichier. Clés = ID, jamais les libellés (libellés non uniques).
+| Fichier | En-têtes clés | Entités |
+|---|---|---|
+| Business Role Templates (CSV `;`) | Name, ID, Changed On, Different from Business Roles, Business Roles, Launchpad Space ID | RoleTemplates (+ attributs propres au tenant) |
+| Business Role Templates – Business Catalogs | Business Role Template ID, Business Catalog ID, Business Catalog Component | TemplateCatalogs, composant du catalogue |
+| Business Catalogs | Business Catalog ID, Read Only, Status, Deprecation Release, Supports IAM Apps, Price Category | BusinessCatalogs |
+| Business Catalogs – IAM Apps | Business Catalog ID, IAM App ID, Transaction Code, App Category, App Type, Business Catalog Price Category | Apps, IamApps, CatalogApps |
+| Business Catalogs – Restrictions | Business Catalog ID, Restriction Type ID, Restriction Field, Write, Read, Value Help | RestrictionTypes, CatalogRestrictions |
+| Business Catalogs – Scope Items | Business Catalog ID, Scope Item ID | ScopeItems, ScopeItemCatalogs |
+| Business Role Templates – IAM Apps | template, catalogue, IAM App ID | contrôle de cohérence uniquement |
+| My Selected Scope (PDF, Manage Your Solution) | « libellé (ID) » par domaine ; pays, langues | DossierScopeItems |
+
+Attention : certaines colonnes sont **propres au tenant du client** et non au standard SAP (nombre de rôles générés par template, « Different from Business Roles », catalogues client hors `SAP_*`, scoping). À terme elles doivent être stockées côté dossier / environnement, pas dans la bibliothèque partagée (à faire).
+
+Volumes de référence (release 2608, à confirmer) : 141 templates, 1 377 catalogues (304 en lecture seule, 9 obsolètes), 6 752 IAM apps, 351 types de restriction, 409 scope items.
+
+## Moteur de proposition actuel (à faire évoluer pour les personas)
+1. Périmètre = catalogues des scope items qualifiés « USED » + catalogues sans scope item (transverses).
+2. Templates candidats filtrés par pays (suffixe ISO `_FR`, `_US`…), score = part des catalogues du template dans le périmètre.
+3. Épuration : retrait des catalogues liés seulement à des scope items non utilisés et des catalogues obsolètes, avec motif.
+4. Découpage : zone = composant SAP sur 2 niveaux (FI-AP, MM-PUR, LO-MD…) × palier de prix (Advanced isolé) ; modules transverses (CA, CMD, CORE, A4C, BC) regroupés ; zones d'un seul catalogue regroupées en « divers » du module.
+5. Partage : un rôle au contenu identique déjà existant est réutilisé (jamais de fusion). Nommage provisoire `Z_<zone>_<ADV|STD>`.
+Constats utiles : presque tous les templates contiennent un catalogue Advanced (tout utilisateur devient « Advanced ») ; un template standard peut contenir un conflit SoD à lui seul.
+
+## Décisions et points ouverts
+Décisions D1–D17 détaillées dans `docs/cadrage.md`. Points ouverts principaux :
+- source des personas (voir plus haut) ; livrable exact par persona ;
+- règle de découpage et convention de nommage des rôles ;
+- release réelle du tenant pilote (2608 probable) ;
+- pondération FUE du contrat pilote (défaut 1 / 0,2 / 1/30) ; modèle PUPM (second client) ;
+- interprétation « catalogue sans scope item = transverse ».
+
+## Conventions
+- Petites fonctions pures testables pour la logique de proposition ; tests `node --test` dans `test/`.
+- Toute donnée inventée (démo) est marquée comme fictive dans l'interface.
+- Ne jamais commiter de données client réelles (exports, PDF de scoping) : elles restent hors du dépôt.
