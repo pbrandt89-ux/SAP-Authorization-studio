@@ -19,7 +19,13 @@ Format proposé (à valider avec l'utilisateur avant de figer) :
 1. **La liste des rôles métiers proposés, avec les catalogues qu'ils contiennent.**
 2. **Le niveau de licence obtenu** (pour le persona et pour chaque rôle).
 3. **L'analyse des catalogues qui font monter le niveau de licence** (catalogues « déclencheurs » : lesquels, dans quel rôle, et l'alternative moins chère si elle existe).
-4. Une autre analyse, dont l'intitulé est **à préciser avec l'utilisateur** (son message s'est interrompu ; SoD probable).
+4. **L'analyse SoD (séparation des tâches)**, **uniquement si des règles SoD ont été importées** ; sans règles, l'outil l'indique clairement au lieu d'afficher « aucun conflit ».
+   - Conflits **à l'intérieur d'un rôle** (le rôle lui-même porte les deux fonctions incompatibles) et conflits **entre rôles d'un même persona**.
+   - Pour chaque conflit : règle, criticité, les deux catalogues (ou apps) en cause, les rôles qui les portent.
+   - Remède proposé : **découpage** du rôle ou retrait du catalogue en cause, jamais une fusion.
+
+### Entrée : les règles SoD (import, comme les personas)
+Format proposé (à valider) : Excel, une ligne par règle. Colonnes `Rule ID`, `Description`, `Risk Level` (Low / Medium / High / Critical), puis le couple en conflit au niveau **catalogue** (`Business Catalog A`, `Business Catalog B`) ou **app** (`IAM App A`, `IAM App B`). Une règle au niveau app est évaluée via les catalogues qui contiennent l'app. Les 3 règles de `scripts/seed-demo.js` sont des exemples fictifs.
 Plus tard : export pour recréer les rôles dans SAP (Maintain Business Roles), déclinaison maître / dérivés.
 
 ## Principes non négociables
@@ -87,7 +93,7 @@ Constats utiles : presque tous les templates contiennent un catalogue Advanced (
 
 ## Décisions et points ouverts
 Décisions D1–D17 détaillées dans `docs/cadrage.md`. Points ouverts principaux :
-- format exact du fichier de personas ; intitulé de la seconde analyse attendue ;
+- format exact des fichiers de personas et de règles SoD ;
 - règle de découpage et convention de nommage des rôles ;
 - release réelle du tenant pilote (2608 probable) ;
 - pondération FUE du contrat pilote (défaut 1 / 0,2 / 1/30) ; modèle PUPM (second client) ;
