@@ -311,6 +311,8 @@ async function importScope (file, env, dossier) {
     await importLibrary(args.dir, String(args.release))
   }
   if (args.scope) {
+    // Chemin du PDF : tel quel, sinon relatif au dossier des exports (--dir).
+    if (!fs.existsSync(args.scope) && args.dir && fs.existsSync(path.join(args.dir, args.scope))) args.scope = path.join(args.dir, args.scope)
     log(`Import du scoping depuis ${args.scope}`)
     await importScope(args.scope, args.env || 'DEV', args.dossier)
     if (args.release) await UPDATE('ads.Environments').set({ release_ID: String(args.release) }).where({ ID: args.env || 'DEV' })

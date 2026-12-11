@@ -81,3 +81,32 @@ service AnalysisService {
   /** Crée un profil et des rôles granulaires à partir d'un template épuré. */
   action   applyProposal(template : String, environment : String, profileName : String) returns LargeString;
 }
+
+/**
+ * Proposition de rôles métiers par persona (priorité du POC, cf. CLAUDE.md).
+ * Les fichiers sont envoyés encodés en base64 ; commit = false renvoie un aperçu sans rien écrire.
+ * Les retours sont en JSON (LargeString), comme AnalysisService.
+ */
+@path: '/personas'
+@impl: 'srv/persona-service.js'
+service PersonaService {
+  entity Personas         as projection on ads.BusinessProfiles where isPersona = true;
+  entity PersonaTemplates as projection on ads.PersonaTemplates;
+
+  /** Personas importés, avec leurs templates (fournis, proposés, validés, rejetés). */
+  function personas()                                                            returns LargeString;
+  /** Import des personas (.xlsx, .txt) : aperçu (commit = false) puis import (remplace les personas existants). */
+  action   importPersonas(fileName : String, content : LargeString, commit : Boolean) returns LargeString;
+  /** Import des règles SoD (.xlsx) : aperçu puis import (remplace les règles existantes). */
+  action   importSodRules(fileName : String, content : LargeString, commit : Boolean) returns LargeString;
+  /** Règles SoD chargées. */
+  function sodRules()                                                            returns LargeString;
+  /** Recalcule les templates proposés d'un persona (ou de tous ceux sans template validé). */
+  action   suggestTemplates(persona : String)                                    returns LargeString;
+  /** Valide les templates d'un persona (liste d'ID séparés par « , ») ; les autres propositions sont écartées. */
+  action   validateTemplates(persona : String, templates : String)               returns LargeString;
+  /** Propose les rôles de tous les personas validés (régénère les propositions précédentes). */
+  action   generate(environment : String)                                        returns LargeString;
+  /** Rapport par persona : rôles et catalogues, licence, catalogues déclencheurs, SoD. */
+  function report(environment : String)                                          returns LargeString;
+}

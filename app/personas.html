@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Personas → rôles métiers – Authorization Design Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --line:#e3e2dc; --txt:#1f1f1d; --muted:#6b6a65;
+    --p:#534AB7; --p-bg:#EEEDFE; --r:#0F6E56; --r-bg:#E1F5EE; --c:#5F5E5A; --c-bg:#F1EFE8; --a:#185FA5; --a-bg:#E6F1FB;
+    --warn:#854F0B; --warn-bg:#FAEEDA; --bad:#A32D2D; --bad-bg:#FCEBEB; --ok:#0F6E56; --ok-bg:#E1F5EE; }
+  * { box-sizing:border-box }
+  body { margin:0; font:14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--txt) }
+  header { display:flex; align-items:center; gap:16px; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; flex-wrap:wrap }
+  header h1 { font-size:16px; font-weight:600; margin:0 }
+  header a { color:var(--a) }
+  .muted { color:var(--muted) }
+  main { max-width:1280px; margin:0 auto; padding:16px 20px 60px }
+  .steps { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:16px; margin-bottom:16px }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:16px }
+  .card h2 { font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center }
+  .num { display:inline-flex; width:22px; height:22px; border-radius:50%; background:#1f1f1d; color:#fff; font-size:12px; align-items:center; justify-content:center; flex:none }
+  .card p.intro { margin:0 0 10px; color:var(--muted); font-size:13px }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); padding:5px 12px; border-radius:6px; cursor:pointer }
+  button.primary { background:#1f1f1d; border-color:#1f1f1d; color:#fff }
+  button:disabled { opacity:.45; cursor:default }
+  input[type=text], select { font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:6px }
+  .drop { border:1.5px dashed var(--line); border-radius:8px; padding:12px; text-align:center; color:var(--muted); cursor:pointer }
+  .drop.over { border-color:var(--a); background:var(--a-bg) }
+  table { width:100%; border-collapse:collapse; font-size:13px }
+  th { text-align:left; font-weight:600; color:var(--muted); font-size:12px; border-bottom:1px solid var(--line); padding:5px 6px }
+  td { padding:5px 6px; border-bottom:1px solid #f0efea; vertical-align:top }
+  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:5px; margin:1px 3px 1px 0; white-space:nowrap }
+  .t-adv { background:var(--bad-bg); color:var(--bad) } .t-core { background:var(--warn-bg); color:var(--warn) } .t-ss { background:var(--ok-bg); color:var(--ok) } .t-other { background:var(--c-bg); color:var(--c) }
+  .t-ok { background:var(--ok-bg); color:var(--ok) } .t-todo { background:var(--warn-bg); color:var(--warn) } .t-ko { background:var(--bad-bg); color:var(--bad) } .t-info { background:var(--a-bg); color:var(--a) } .t-p { background:var(--p-bg); color:var(--p) }
+  .msg { border-radius:8px; padding:8px 10px; margin:8px 0; font-size:13px }
+  .msg.warn { background:var(--warn-bg); color:var(--warn) } .msg.bad { background:var(--bad-bg); color:var(--bad) } .msg.ok { background:var(--ok-bg); color:var(--ok) } .msg.info { background:var(--a-bg); color:var(--a) }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+  .grid { display:grid; grid-template-columns:260px minmax(0,1fr); gap:16px }
+  .plist .it { padding:8px 10px; border-radius:8px; cursor:pointer; border:1px solid transparent; margin-bottom:4px }
+  .plist .it:hover { background:#f1f0ec } .plist .it.on { background:var(--card); border-color:var(--line) }
+  .plist .it small { display:block; color:var(--muted) }
+  .kpis { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin:10px 0 14px }
+  .kpi { border:1px solid var(--line); border-radius:10px; padding:8px 12px; background:var(--card) }
+  .kpi b { display:block; font-size:18px; font-weight:600 } .kpi span { color:var(--muted); font-size:12px }
+  h3 { font-size:14px; margin:18px 0 6px }
+  details summary { cursor:pointer }
+  .sugg { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:10px }
+  .sugg label { display:block; padding:3px 0 }
+  .mono { font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-size:12px }
+  .empty { color:var(--muted); padding:20px; text-align:center }
+  @media (max-width:900px) { .steps, .grid { grid-template-columns:minmax(0,1fr) } .kpis { grid-template-columns:repeat(2, minmax(0,1fr)) } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Personas → rôles métiers</h1>
+  <span class="muted" id="dossier">…</span>
+  <span style="flex:1"></span>
+  <label class="muted">Système <select id="env"></select></label>
+  <a href="index.html">Schéma et recherche</a>
+</header>
+<main>
+  <div class="steps">
+    <section class="card">
+      <h2><span class="num">1</span>Personas</h2>
+      <p class="intro">Excel (colonnes <span class="mono">Persona</span>, <span class="mono">Description</span>, <span class="mono">Template</span>, <span class="mono">Country</span>) ou texte (une ligne par persona : <span class="mono">Persona</span> ou <span class="mono">Persona;SAP_BR_…</span>). L'import remplace les personas existants. Un persona est un regroupement propre à l'outil, hors SAP : il relie les utilisateurs aux rôles proposés et n'est jamais exporté ; seuls les rôles Z* sont créés dans SAP.</p>
+      <div class="drop" id="dropP">Déposer un fichier .xlsx ou .txt, ou cliquer pour choisir<input type="file" id="fileP" accept=".xlsx,.txt,.csv" hidden></div>
+      <div id="prevP"></div>
+    </section>
+    <section class="card">
+      <h2><span class="num">2</span>Règles SoD</h2>
+      <p class="intro">Excel : <span class="mono">Rule ID</span>, <span class="mono">Description</span>, <span class="mono">Risk Level</span>, puis <span class="mono">Business Catalog A / B</span> ou <span class="mono">IAM App A / B</span>. L'import remplace les règles existantes.</p>
+      <div class="drop" id="dropS">Déposer un fichier .xlsx, ou cliquer pour choisir<input type="file" id="fileS" accept=".xlsx" hidden></div>
+      <div id="prevS"></div>
+      <div id="rulesS" style="margin-top:8px"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2><span class="num">3</span>Templates SAP par persona</h2>
+    <p class="intro">Pour chaque persona sans template, l'outil propose les templates les plus proches (rapprochement du libellé et de la description, lexique français → anglais). Vous validez avant toute proposition de rôles.</p>
+    <div id="validate"><div class="empty">Importez d'abord des personas.</div></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">4</span>Rôles proposés par persona</h2>
+    <div class="row" style="margin:6px 0 4px">
+      <button class="primary" id="gen">Proposer les rôles</button>
+      <span class="muted" id="genInfo">Les personas validés reçoivent des rôles granulaires (zone fonctionnelle × palier de prix). Un rôle identique est partagé entre personas, jamais fusionné.</span>
+    </div>
+    <div id="scope"></div>
+    <div id="report"><div class="empty">Aucune proposition pour l'instant.</div></div>
+  </section>
+</main>
+
+<datalist id="tplList"></datalist>
+
+<script>
+const API = '/personas'
+const $ = id => document.getElementById(id)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+let env = 'DEV', current = null, templates = new Map(), lastReport = null
+
+async function call (name, body) {
+  const r = body === undefined ? await fetch(`${API}/${name}`) : await fetch(`${API}/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error?.message || `Erreur ${r.status}`)
+  return JSON.parse(j.value)
+}
+const fn = (name, args = {}) => `${name}(${Object.entries(args).map(([k, v]) => `${k}='${encodeURIComponent(String(v).replace(/'/g, "''"))}'`).join(',')})`
+
+function priceTag (p) {
+  if (!p) return '<span class="tag t-other">sans licence</span>'
+  const cls = p === 'Advanced' ? 't-adv' : p === 'Core' ? 't-core' : p === 'Self Service' ? 't-ss' : 't-other'
+  return `<span class="tag ${cls}">${esc(p)}</span>`
+}
+const sevTag = s => `<span class="tag ${s === 'CRITICAL' || s === 'HIGH' ? 't-ko' : s === 'MEDIUM' ? 't-todo' : 't-other'}">${esc(s)}</span>`
+const statusTag = s => ({ VALIDATED: '<span class="tag t-ok">validé</span>', TO_VALIDATE: '<span class="tag t-todo">à valider</span>', UNMATCHED: '<span class="tag t-ko">non rapproché</span>', TEMPLATE_PROVIDED: '<span class="tag t-ok">template fourni</span>' }[s] || esc(s))
+const issuesHtml = list => list.length ? list.map(i => `<div class="msg ${i.level === 'error' ? 'bad' : 'warn'}">${i.line ? `Ligne ${i.line} : ` : ''}${esc(i.message)}</div>`).join('') : ''
+
+// ---------------------------------------------------------------- dépôt de fichiers
+
+function setupDrop (dropId, inputId, onFile) {
+  const d = $(dropId), inp = $(inputId)
+  d.onclick = e => { if (e.target === d) inp.click() }
+  inp.onchange = () => inp.files[0] && onFile(inp.files[0])
+  d.ondragover = e => { e.preventDefault(); d.classList.add('over') }
+  d.ondragleave = () => d.classList.remove('over')
+  d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); e.dataTransfer.files[0] && onFile(e.dataTransfer.files[0]) }
+}
+const toBase64 = file => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(file) })
+
+async function previewPersonas (file) {
+  const box = $('prevP'); box.innerHTML = '<div class="muted">Lecture…</div>'
+  try {
+    const content = await toBase64(file)
+    const r = await call('importPersonas', { fileName: file.name, content, commit: false })
+    if (!r.recognized) { box.innerHTML = issuesHtml(r.issues); return }
+    box.innerHTML = `
+      <table style="margin-top:10px"><tr><th>Persona</th><th>Pays</th><th>Template</th><th>État</th></tr>
+      ${r.rows.map(x => `<tr><td><b>${esc(x.name)}</b>${x.description ? `<br><small class="muted">${esc(x.description)}</small>` : ''}</td><td>${esc(x.country)}</td>
+        <td>${x.templates.map(t => `<span class="mono">${esc(t)}</span>`).join('<br>') || (x.suggestions.length ? `<small class="muted">proposé : ${esc(x.suggestions[0].template)}…</small>` : '')}</td><td>${statusTag(x.status)}</td></tr>`).join('')}
+      </table>${issuesHtml(r.issues)}
+      <div class="row" style="margin-top:8px"><button class="primary" id="okP">Importer ${r.rows.length} persona(s)</button>
+      ${r.replaces ? `<span class="muted">remplace les ${r.replaces} personas existants et leurs propositions</span>` : ''}<button id="noP">Annuler</button></div>`
+    $('noP').onclick = () => { box.innerHTML = ''; $('fileP').value = '' }
+    $('okP').onclick = async () => {
+      $('okP').disabled = true
+      try {
+        await call('importPersonas', { fileName: file.name, content, commit: true })
+        box.innerHTML = `<div class="msg ok">${r.rows.length} persona(s) importé(s) depuis ${esc(file.name)}.</div>`
+        $('fileP').value = ''
+        await loadPersonas(); await loadReport()
+      } catch (e) { box.insertAdjacentHTML('beforeend', `<div class="msg bad">${esc(e.message)}</div>`) }
+    }
+  } catch (e) { box.innerHTML = `<div class="msg bad">${esc(e.message)}</div>` }
+}
+
+async function previewSod (file) {
+  const box = $('prevS'); box.innerHTML = '<div class="muted">Lecture…</div>'
+  try {
+    const content = await toBase64(file)
+    const r = await call('importSodRules', { fileName: file.name, content, commit: false })
+    if (!r.recognized) { box.innerHTML = issuesHtml(r.issues); return }
+    box.innerHTML = `
+      <table style="margin-top:10px"><tr><th>Règle</th><th>Risque</th><th>Conflit</th></tr>
+      ${r.rows.map(x => `<tr><td><b>${esc(x.ID)}</b><br><small class="muted">${esc(x.name)}</small></td><td>${sevTag(x.severity)}</td>
+        <td class="mono">${x.level === 'APP' ? `app ${esc(x.iamAppA)}<br>× app ${esc(x.iamAppB)}` : `${esc(x.catalogA)}<br>× ${esc(x.catalogB)}`}</td></tr>`).join('')}
+      </table>${issuesHtml(r.issues)}
+      <div class="row" style="margin-top:8px"><button class="primary" id="okS">Importer ${r.rows.length} règle(s)</button>
+      ${r.replaces ? `<span class="muted">remplace les ${r.replaces} règles existantes</span>` : ''}<button id="noS">Annuler</button></div>`
+    $('noS').onclick = () => { box.innerHTML = ''; $('fileS').value = '' }
+    $('okS').onclick = async () => {
+      $('okS').disabled = true
+      try {
+        await call('importSodRules', { fileName: file.name, content, commit: true })
+        box.innerHTML = `<div class="msg ok">${r.rows.length} règle(s) importée(s) depuis ${esc(file.name)}.</div>`
+        $('fileS').value = ''
+        await loadRules(); await loadReport()
+      } catch (e) { box.insertAdjacentHTML('beforeend', `<div class="msg bad">${esc(e.message)}</div>`) }
+    }
+  } catch (e) { box.innerHTML = `<div class="msg bad">${esc(e.message)}</div>` }
+}
+
+async function loadRules () {
+  const rules = await call('sodRules()')
+  $('rulesS').innerHTML = rules.length
+    ? `<details><summary class="muted">${rules.length} règle(s) chargée(s)${rules[0].source ? ` (${esc(rules[0].source)})` : ''}</summary>
+       <table>${rules.map(x => `<tr><td class="mono">${esc(x.ID)}</td><td>${sevTag(x.severity)}</td><td class="mono">${x.catalogA_ID ? `${esc(x.catalogA_ID)} × ${esc(x.catalogB_ID)}` : `app ${esc(x.iamAppA)} × app ${esc(x.iamAppB)}`}</td></tr>`).join('')}</table></details>`
+    : '<div class="msg warn">Aucune règle SoD chargée : l\'analyse SoD ne sera pas faite.</div>'
+}
+
+// ---------------------------------------------------------------- validation des templates
+
+async function loadPersonas () {
+  const ps = await call('personas()')
+  const box = $('validate')
+  if (!ps.length) { box.innerHTML = '<div class="empty">Importez d\'abord des personas.</div>'; return }
+  const todo = ps.filter(p => p.status !== 'VALIDATED'), done = ps.filter(p => p.status === 'VALIDATED')
+  box.innerHTML = (todo.length ? `<div class="msg warn">${todo.length} persona(s) à valider avant la proposition de rôles.</div>` : '<div class="msg ok">Tous les personas ont un template validé.</div>') +
+    todo.map(p => suggestionCard(p)).join('') +
+    (done.length ? `<table style="margin-top:6px"><tr><th>Persona</th><th>Template(s) retenu(s)</th><th>Origine</th><th></th></tr>
+      ${done.map(p => { const v = p.templates.filter(t => t.status === 'VALIDATED'); return `<tr><td><b>${esc(p.name)}</b>${p.country ? ` <span class="tag t-other">${esc(p.country)}</span>` : ''}</td>
+        <td>${v.map(t => `<span class="mono">${esc(t.template)}</span> <small class="muted">${esc(t.name)}</small>`).join('<br>')}</td>
+        <td>${v.map(t => ({ FILE: 'fichier', SUGGESTED: 'proposé, validé', MANUAL: 'choix manuel' }[t.origin])).join('<br>')}</td>
+        <td><button data-edit="${p.ID}">Modifier</button></td></tr>` }).join('')}</table>` : '')
+  box.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
+    const p = ps.find(x => x.ID === b.dataset.edit)
+    b.closest('tr').outerHTML = `<tr><td colspan="4">${suggestionCard(p, true)}</td></tr>`
+    wireCards(ps)
+  })
+  wireCards(ps)
+}
+
+function suggestionCard (p, editing) {
+  const opts = p.templates.filter(t => t.status !== 'REJECTED' || editing)
+  return `<div class="sugg" data-p="${p.ID}">
+    <div class="row"><b>${esc(p.name)}</b>${p.country ? `<span class="tag t-other">${esc(p.country)}</span>` : ''}${statusTag(p.status)}</div>
+    ${p.description ? `<div class="muted" style="font-size:13px">${esc(p.description)}</div>` : ''}
+    <div style="margin:6px 0">
+      ${opts.length ? opts.map(t => `<label><input type="checkbox" value="${esc(t.template)}" ${t.status === 'VALIDATED' || (!editing && t.rank === 1 && t.status === 'PROPOSED') ? 'checked' : ''}>
+        <span class="mono">${esc(t.template)}</span> ${esc(t.name || '')}
+        ${t.score != null ? `<span class="tag t-info">score ${Math.round(t.score * 100)} %</span>` : ''}
+        ${t.matched ? `<small class="muted">${esc(t.matched)}</small>` : ''}</label>`).join('')
+        : '<div class="msg bad">Aucun template rapproché automatiquement : choisissez-en un ci-dessous.</div>'}
+    </div>
+    <div class="row"><input type="text" list="tplList" placeholder="Ajouter un autre template (ID ou nom)" style="min-width:320px" class="add">
+      <button class="primary ok">Valider la sélection</button><button class="ko">Rejeter les propositions</button><span class="err"></span></div>
+  </div>`
+}
+
+function wireCards (ps) {
+  document.querySelectorAll('.sugg').forEach(c => {
+    if (c.dataset.wired) return
+    c.dataset.wired = 1
+    const send = async list => {
+      try { await call('validateTemplates', { persona: c.dataset.p, templates: list.join(',') }); await loadPersonas() } catch (e) { c.querySelector('.err').innerHTML = `<span class="tag t-ko">${esc(e.message)}</span>` }
+    }
+    c.querySelector('.ok').onclick = () => {
+      const list = [...c.querySelectorAll('input[type=checkbox]:checked')].map(i => i.value)
+      const extra = c.querySelector('.add').value.trim()
+      if (extra) list.push(resolveTemplate(extra))
+      if (!list.length) { c.querySelector('.err').innerHTML = '<span class="tag t-ko">Cochez ou saisissez au moins un template.</span>'; return }
+      send(list)
+    }
+    c.querySelector('.ko').onclick = () => send([])
+  })
+}
+
+function resolveTemplate (s) {
+  const id = s.split(' ')[0].toUpperCase()
+  if (templates.has(id)) return id
+  const hit = [...templates].find(([, n]) => n.toLowerCase() === s.toLowerCase())
+  return hit ? hit[0] : id
+}
+
+// ---------------------------------------------------------------- rapport
+
+async function loadReport () {
+  const r = await call(fn('report', { environment: env }))
+  lastReport = r
+  const sc = r.scope
+  $('scope').innerHTML = !sc ? '' : sc.filter
+    ? `<div class="msg info">Scoping ${esc(env)} appliqué : ${sc.usedScopeItems} scope item(s) « USED » sur ${sc.scopeItems}. Les catalogues liés à des scope items non utilisés sont retirés, avec leur motif.</div>`
+    : `<div class="msg warn">Scoping ${esc(env)} non qualifié : aucun des ${sc.scopeItems} scope items n'est « USED ». Les catalogues des templates sont gardés sans filtre de scoping (seuls les obsolètes sont retirés).</div>`
+  const withRoles = r.personas.filter(p => p.generated)
+  if (!r.personas.length) { $('report').innerHTML = '<div class="empty">Aucun persona importé.</div>'; return }
+  if (!withRoles.length) { $('report').innerHTML = '<div class="empty">Aucune proposition pour l\'instant : validez les templates puis cliquez sur « Proposer les rôles ».</div>'; return }
+  if (!current || !r.personas.some(p => p.persona === current)) current = withRoles[0].persona
+  const allRoles = new Set(withRoles.flatMap(p => p.roles.map(x => x.role)))
+  $('report').innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><b>${withRoles.length} / ${r.personas.length}</b><span>personas avec rôles proposés</span></div>
+      <div class="kpi"><b>${allRoles.size}</b><span>rôles distincts</span></div>
+      <div class="kpi"><b>${r.sharedRoles}</b><span>rôles partagés entre personas</span></div>
+      <div class="kpi"><b>${r.sodRules ? withRoles.reduce((n, p) => n + p.sod.conflicts.length, 0) : '–'}</b><span>${r.sodRules ? 'conflits SoD' : 'pas de règles SoD'}</span></div>
+    </div>
+    <div class="grid"><div class="plist" id="plist"></div><div id="detail"></div></div>`
+  $('plist').innerHTML = r.personas.map(p => `<div class="it ${p.persona === current ? 'on' : ''}" data-id="${p.persona}">
+    <b>${esc(p.name)}</b> ${p.generated ? priceTag(p.license.category) : ''}
+    <small>${p.generated ? `${p.roles.length} rôle(s)${p.sod.rulesLoaded ? ` · ${p.sod.conflicts.length ? `<span style="color:var(--bad)">${p.sod.conflicts.length} conflit(s) SoD</span>` : 'aucun conflit SoD'}` : ''}` : p.status === 'VALIDATED' ? 'à générer' : 'template à valider'}</small></div>`).join('')
+  $('plist').querySelectorAll('.it').forEach(el => el.onclick = () => { current = el.dataset.id; loadReportView() })
+  renderPersona(r.personas.find(p => p.persona === current), r)
+}
+function loadReportView () { if (lastReport) { document.querySelectorAll('#plist .it').forEach(el => el.classList.toggle('on', el.dataset.id === current)); renderPersona(lastReport.personas.find(p => p.persona === current), lastReport) } }
+
+function triggerTable (list) {
+  return `<table><tr><th>Catalogue déclencheur</th><th>Rôle</th><th>Meilleure alternative moins chère</th><th>Apps sans équivalent moins cher</th></tr>
+    ${list.map(t => { const a = t.alternatives[0]; return `<tr><td><span class="mono">${esc(t.catalog)}</span><br><small class="muted">${esc(t.name || '')}</small></td>
+      <td class="mono">${t.roles.map(esc).join('<br>')}</td>
+      <td>${a ? `<span class="mono">${esc(a.catalog)}</span> ${priceTag(a.priceCategory)} <small class="muted">${a.covers}/${a.of} app(s)</small>
+        ${t.alternatives.length > 1 ? `<small class="muted" title="${esc(t.alternatives.slice(1).map(x => `${x.catalog} (${x.priceCategory}, ${x.covers}/${x.of})`).join(' ; '))}">+${t.alternatives.length - 1} autre(s)</small>` : ''}<br>` : '<span class="muted">aucune</span>'}
+        ${t.fullAlternative ? '<span class="tag t-ok">couverture complète</span>' : t.downgradable ? '<span class="tag t-ok">recomposition possible</span>' : ''}</td>
+      <td>${t.appsOnlyAtThisLevelCount ? `${t.appsOnlyAtThisLevelCount} / ${t.apps} <small class="muted mono">${esc(t.appsOnlyAtThisLevel.slice(0, 4).join(', '))}${t.appsOnlyAtThisLevelCount > 4 ? '…' : ''}</small>` : `<span class="muted">0 / ${t.apps}</span>`}</td></tr>` }).join('')}
+  </table>`
+}
+
+function renderPersona (p, r) {
+  const box = $('detail')
+  if (!p.generated) { box.innerHTML = `<div class="empty">${esc(p.name)} : ${p.status === 'VALIDATED' ? 'cliquez sur « Proposer les rôles ».' : 'validez d\'abord un template (étape 3).'}</div>`; return }
+  const L = p.license
+  const tpl = p.templates.filter(t => t.status === 'VALIDATED').map(t => `<span class="mono">${esc(t.template)}</span>`).join(', ')
+  const down = L.triggers.filter(t => t.downgradable)
+  box.innerHTML = `
+    <div class="row"><h3 style="margin:0">${esc(p.name)}</h3>${p.country ? `<span class="tag t-other">${esc(p.country)}</span>` : ''}</div>
+    <div class="muted" style="font-size:13px">${esc(p.description || '')}</div>
+    <div style="font-size:13px;margin-top:4px">Depuis ${tpl}</div>
+
+    <h3>1. Rôles proposés et catalogues</h3>
+    <table><tr><th>Rôle</th><th>Licence</th><th>Catalogues</th><th>Partagé avec</th></tr>
+    ${p.roles.map(ro => `<tr><td><details><summary><span class="mono"><b>${esc(ro.role)}</b></span> ${ro.proposed ? '<span class="tag t-p">proposé</span>' : '<span class="tag t-other">existant</span>'}<br><small class="muted">${esc(ro.name)}</small></summary>
+        <table style="margin:6px 0">${ro.catalogs.map(c => `<tr><td class="mono">${esc(c.catalog)}${c.readOnly ? ' <span class="tag t-other">lecture</span>' : ''}</td><td>${esc(c.name || '')}</td><td>${priceTag(c.priceCategory)}</td><td><small class="muted">${esc(c.sourceTemplates || '')}</small></td></tr>`).join('')}</table></details></td>
+      <td>${priceTag(ro.license)}</td><td>${ro.catalogs.length}</td>
+      <td>${ro.sharedWith.length ? ro.sharedWith.map(s => `<span class="tag t-info">${esc(s)}</span>`).join('') : '<span class="muted">–</span>'}</td></tr>`).join('')}
+    </table>
+    ${p.removedCatalogs.length ? `<details style="margin-top:6px"><summary class="muted">${p.removedCatalogs.length} catalogue(s) retiré(s) des templates</summary><table>${p.removedCatalogs.map(c => `<tr><td class="mono">${esc(c.catalog)}</td><td>${esc(c.reason === 'DEPRECATED' ? 'obsolète' : 'scoping non utilisé')}</td><td><small class="muted">${esc(c.detail)}</small></td></tr>`).join('')}</table></details>` : ''}
+
+    <h3>2. Niveau de licence</h3>
+    <div class="row">Persona : ${priceTag(L.category)} <span class="muted">${String(L.fue).replace('.', ',')} FUE par utilisateur (modèle ${esc(L.model)})</span>
+      ${L.addOns.length ? `<span class="muted">· ${L.addOns.length} catalogue(s) hors total FUE (add-on, test…)</span>` : ''}</div>
+    <div class="muted" style="font-size:13px;margin-top:4px">Par rôle : ${p.roles.map(ro => `${esc(ro.role)} ${priceTag(ro.license)}`).join(' ')}</div>
+
+    <h3>3. Catalogues qui font monter le niveau de licence</h3>
+    ${L.lowestLevel ? '<div class="msg ok">Le persona est déjà au palier le plus bas : aucun catalogue déclencheur.</div>' : !L.triggers.length ? '<div class="muted">Aucun.</div>' : `
+      <div class="msg info">${L.triggers.length} catalogue(s) ${esc(L.category)} placent ce persona en ${esc(L.category)}. Sans eux, il serait en ${esc(L.withoutTriggers || 'aucune catégorie')}.
+        ${down.length ? `<b>${down.length}</b> d'entre eux n'ont que des apps disponibles dans des catalogues moins chers (recomposition possible).` : 'Aucun n\'a d\'équivalent complet moins cher.'}</div>
+      ${triggerTable(L.triggers.slice(0, 10))}
+      ${L.triggers.length > 10 ? `<details><summary class="muted">Voir les ${L.triggers.length - 10} autres catalogues déclencheurs</summary>${triggerTable(L.triggers.slice(10))}</details>` : ''}
+      <div class="muted" style="font-size:12px;margin-top:6px">Une alternative porte les mêmes IAM apps à un palier inférieur ; vérifier les restrictions et les effets de bord (autres apps du catalogue) avant de recomposer un rôle.</div>`}
+
+    <h3>4. Analyse SoD</h3>
+    ${!p.sod.rulesLoaded ? '<div class="msg warn">Aucune règle SoD importée : l\'analyse n\'a pas été faite (ce n\'est pas une absence de conflit).</div>'
+      : !p.sod.conflicts.length ? `<div class="msg ok">Aucun conflit au regard des ${p.sod.rules} règle(s) importée(s).</div>`
+      : `<table><tr><th>Règle</th><th>Type</th><th>En cause</th><th>Remède proposé</th></tr>
+        ${p.sod.conflicts.map(c => `<tr><td><b class="mono">${esc(c.rule)}</b> ${sevTag(c.severity)}<br><small class="muted">${esc(c.name)}</small></td>
+          <td>${c.scope === 'INTRA_ROLE' ? '<span class="tag t-ko">dans un rôle</span>' : c.scope === 'INTRA_CATALOG' ? '<span class="tag t-ko">dans un catalogue</span>' : '<span class="tag t-todo">entre rôles</span>'}</td>
+          <td class="mono">${c.level === 'APP' ? `apps ${esc(c.appA)} × ${esc(c.appB)}<br>` : ''}${esc(c.catalogA)}${c.catalogA !== c.catalogB ? `<br>× ${esc(c.catalogB)}` : ''}<br><span style="color:var(--muted)">rôle(s) ${c.roles.map(esc).join(', ')}</span></td>
+          <td>${esc(c.remedy)}</td></tr>`).join('')}</table>`}
+  `
+}
+
+// ---------------------------------------------------------------- démarrage
+
+$('gen').onclick = async () => {
+  $('gen').disabled = true; $('genInfo').textContent = 'Proposition en cours…'
+  try {
+    const g = await call('generate', { environment: env })
+    const created = new Set(g.generated.flatMap(x => x.createdRoles)), shared = g.generated.reduce((n, x) => n + x.sharedRoles.length, 0)
+    $('genInfo').innerHTML = `${g.generated.length} persona(s) traité(s) : ${created.size} rôle(s) créé(s), ${shared} réutilisation(s) d'un rôle identique.` +
+      (g.waiting.length ? ` <span class="tag t-todo">${g.waiting.length} en attente de validation : ${g.waiting.map(w => esc(w.name)).join(', ')}</span>` : '')
+    await loadReport()
+  } catch (e) { $('genInfo').innerHTML = `<span class="tag t-ko">${esc(e.message)}</span>` }
+  $('gen').disabled = false
+}
+
+;(async () => {
+  setupDrop('dropP', 'fileP', previewPersonas)
+  setupDrop('dropS', 'fileS', previewSod)
+  try {
+    const [settings, envs, tpls] = await Promise.all([
+      fetch('/design/DossierSettings').then(r => r.json()),
+      fetch('/design/Environments?$orderby=ID').then(r => r.json()),
+      fetch('/library/RoleTemplates?$select=ID,name&$orderby=ID&$top=5000').then(r => r.json())
+    ])
+    $('dossier').textContent = settings.value?.[0]?.name ? `Dossier ${settings.value[0].name}` : ''
+    $('env').innerHTML = (envs.value || []).map(e => `<option ${e.ID === env ? 'selected' : ''}>${esc(e.ID)}</option>`).join('')
+    if (envs.value?.length && !envs.value.some(e => e.ID === env)) env = envs.value[0].ID
+    $('env').onchange = () => { env = $('env').value; loadReport() }
+    templates = new Map((tpls.value || []).map(t => [t.ID, t.name]))
+    $('tplList').innerHTML = [...templates].map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('')
+    await Promise.all([loadRules(), loadPersonas()])
+    await loadReport()
+  } catch (e) { document.querySelector('main').insertAdjacentHTML('afterbegin', `<div class="msg bad">${esc(e.message)}</div>`) }
+})()
+</script>
+</body>
+</html>

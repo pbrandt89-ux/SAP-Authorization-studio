@@ -7,7 +7,7 @@ async function loadDesign () {
     await Promise.all([
       SELECT.from('ads.BusinessProfiles').columns('ID', 'name', 'origin', 'sourceTemplate_ID'),
       SELECT.from('ads.ProfileRoles').columns('profile_ID', 'role_ID'),
-      SELECT.from('ads.BusinessRoles').columns('ID', 'name', 'roleType', 'leadingRole_ID', 'origin', 'sourceTemplate_ID'),
+      SELECT.from('ads.BusinessRoles').columns('ID', 'name', 'roleType', 'leadingRole_ID', 'origin', 'sourceTemplate_ID', 'proposed'),
       SELECT.from('ads.RoleCatalogs').columns('role_ID', 'catalog_ID'),
       SELECT.from('ads.Users').columns('ID', 'name'),
       SELECT.from('ads.UserProfiles').columns('user_ID', 'profile_ID'),

@@ -48,6 +48,7 @@ Vocabulaire commun : **profil métier = persona** (Business Profile chez Copilot
 ## Vocabulaire
 - **Dossier client** : un client du cabinet (pas une société de la structure organisationnelle). Chaque dossier a ses environnements **DEV / TEST / PROD**. Cible : 1 dossier = 1 tenant (multitenancy CAP), donc pas de colonne « dossier » dans les tables.
 - **Persona / profil** : population métier (ex. comptable fournisseurs). Un persona combine des rôles granulaires.
+  **Un persona est un regroupement HORS SAP** (décidé le 11/12/2026) : c'est un lien facilitateur entre la matrice utilisateurs (utilisateur → persona) et l'affectation des rôles (persona → rôles proposés). Il n'existe pas dans SAP et **n'est jamais exporté** : seuls les rôles métiers Z* sont créés dans SAP, et l'affectation utilisateur → rôle se déduit des personas.
 - **Types de rôles** : Simple (standalone), Maître (leading : définit catalogues / apps), Dérivé (hérite des catalogues du maître, ne fait varier que les restrictions selon la structure organisationnelle), Administrateur / Expert, Key User.
 - **App** (ce que voit l'utilisateur, ID Fiori / code transaction) ≠ **IAM App** (variante d'autorisation portée par les catalogues, ex. F0842A_TRAN = gérer, F0842A_08_TRAN = afficher).
 
@@ -61,8 +62,8 @@ Vocabulaire commun : **profil métier = persona** (Business Profile chez Copilot
 npm install
 node scripts/import.js --reset --dir <dossier d'exports> --release 2608 --scope "<scope>.pdf" --env DEV --dossier WAGA
 node scripts/seed-demo.js      # données FICTIVES : usage du scoping, 3 profils, maître/dérivés, 5 utilisateurs, 3 règles SoD
-npm start                      # http://localhost:4004/index.html
-npm test                       # node --test (10 tests)
+npm start                      # http://localhost:4004/personas.html (priorité) et /index.html
+npm test                       # node --test (19 tests, dont 1 qui nécessite import + seed-demo)
 node scripts/export-static.js  # version statique de l'interface dans dist/
 ```
 `scripts/import.js` est un outil de développement : **en cible, les imports se font dans l'application web** (dépôt de fichiers, reconnaissance par en-têtes, aperçu, validation, historique).
@@ -70,8 +71,11 @@ node scripts/export-static.js  # version statique de l'interface dans dist/
 ## Arborescence
 - `db/library.cds` : bibliothèque SAP partagée par release (templates, catalogues, apps / IAM apps, restrictions, scope items, catégories de prix, règles SoD).
 - `db/dossier.cds` : données d'un dossier (paramètres, environnements, scoping qualifié, profils, rôles, restrictions, utilisateurs, état par système).
-- `srv/services.cds` : `LibraryService` (lecture), `DesignService`, `AnalysisService`.
+- `srv/services.cds` : `LibraryService` (lecture), `DesignService`, `AnalysisService`, `PersonaService`.
 - `srv/analysis-service.js` : recherche, graphe, licences FUE + SoD, options de catalogue pour une app, **proposition de profils / rôles** (`proposeProfiles`, `applyProposal`) — point de départ du moteur prioritaire.
+- `srv/persona-service.js` (`/personas`) et `srv/lib/persona-engine.js` (fonctions pures) : moteur personas, voir plus bas. Page `app/personas.html`.
+- `db/data/` : catégories de prix SAP et pondérations FUE par défaut (chargées au déploiement).
+- `exemples/` : fichiers d'exemple **fictifs** (personas .xlsx / .txt, règles SoD). `samples/` est ignoré par git : c'est là que restent les exports réels du client.
 - `scripts/` : import, démo, export statique, `local-api.js` (réimplémentation navigateur pour la version statique).
 - `docs/` : cadrage et analyses (lire `docs/cadrage.md`, `docs/analyse-extractions-iam.md`, `docs/gouvernance-iam-apports.md` et `docs/reprise-copilot.md` avant de modifier le modèle).
 - `reference/copilot-v0.5.0/` : version Copilot en lecture seule (voir plus haut).
@@ -93,13 +97,15 @@ Attention : certaines colonnes sont **propres au tenant du client** et non au st
 
 Volumes de référence (release 2608, à confirmer) : 141 templates, 1 377 catalogues (304 en lecture seule, 9 obsolètes), 6 752 IAM apps, 351 types de restriction, 409 scope items.
 
-## Moteur personas (prototype du 08/12/2026, **pas encore dans le dépôt**)
-Un prototype existe dans le dossier partagé du projet (`ads-personas/`), développé sur une version antérieure du dépôt. Il est à porter ici (étape 1 de l'ordre de travail), en l'alignant sur la convention de nommage ZU_ / ZR_ / ZS_ ci-dessous.
-- Page `app/personas.html`, service `PersonaService` (`/personas`, `srv/persona-service.js`), logique pure dans `srv/lib/persona-engine.js`, tests `test/personas.test.js` (22 tests au total dans cette version, dont 4 nécessitent seed-demo).
-- Modèle : `BusinessProfiles.isPersona` (+ pays, fichier source), `PersonaTemplates` (FILE / SUGGESTED / MANUAL ; PROPOSED / VALIDATED / REJECTED), `PersonaRemovedCatalogs` (motif de chaque retrait), `BusinessRoles.proposed` (rôle régénérable), `RoleCatalogs.sourceTemplates`, `SodRules.level` + `iamAppA/B`.
-- Par persona : union des catalogues des templates validés → épuration → `splitCatalogs` (même découpage que `applyProposal`) → réutilisation d'un rôle de contenu identique (partage), sinon création d'un rôle (le prototype nomme encore `Z_<zone>_<ADV|STD>`).
+## Moteur personas (porté du prototype du 08/12/2026 le 11/12/2026)
+- Page `app/personas.html`, service `PersonaService` (`/personas`, `srv/persona-service.js`), logique pure dans `srv/lib/persona-engine.js`, tests `test/personas.test.js`.
+- Modèle : un persona est un `BusinessProfiles` avec `isPersona = true` (+ pays, fichier source) ; `PersonaTemplates` (FILE / SUGGESTED / MANUAL ; PROPOSED / VALIDATED / REJECTED), `PersonaRemovedCatalogs` (motif de chaque retrait), `BusinessRoles.proposed` (rôle régénérable), `RoleCatalogs.sourceTemplates`, `SodRules.level` + `iamAppA/B`. Persona ↔ utilisateurs : `UserProfiles` ; persona ↔ rôles : `ProfileRoles` (N:N). Rien de tout cela n'est exporté vers SAP, sauf les rôles.
+- Par persona : union des catalogues des templates validés → épuration → `splitCatalogs` (même découpage que `applyProposal`) → réutilisation d'un rôle de contenu identique (partage), sinon création d'un rôle nommé `prefixOf` + `roleIdOf` : `ZU_BR_<zone>_<ADV|STD>`, `ZR_` si tous les catalogues sont en lecture seule, `ZS_` si tous les templates sources sont des templates d'administration.
+- L'import des personas remplace les personas existants (et les rôles proposés devenus orphelins) ; « Proposer » régénère les liens persona → rôles.
 - Scoping non qualifié (aucun « USED ») : pas de filtre de scoping, signalé dans la page.
 - Déclencheurs de licence : catalogues de la catégorie la plus haute du persona (aucun au palier le plus bas) ; alternative = catalogue d'un palier inférieur, non obsolète, compté dans le total FUE, portant les mêmes IAM apps.
+- Rapprochement persona → template par lexique français → anglais (`LEXICON`) ; IA en option plus tard.
+- À faire : import de la matrice utilisateurs (utilisateur → persona) et déduction de l'affectation utilisateur → rôle ; règles SoD à déplacer côté dossier ; page personas absente de la version statique.
 
 ## Moteur de proposition par scoping (`proposeProfiles` / `applyProposal`)
 1. Périmètre = catalogues des scope items qualifiés « USED » + catalogues sans scope item (transverses).

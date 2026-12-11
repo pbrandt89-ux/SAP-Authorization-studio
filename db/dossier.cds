@@ -64,12 +64,42 @@ entity DossierScopeItems {
 
 // ---------- Design ----------
 
+/**
+ * Persona (profil métier) : regroupement HORS SAP, propre à l'outil.
+ * Lien facilitateur entre la matrice utilisateurs (UserProfiles) et l'affectation des rôles (ProfileRoles) :
+ * un utilisateur rattaché à un persona reçoit les rôles proposés pour ce persona.
+ * Un persona n'est jamais exporté vers SAP : seuls les rôles métiers (BusinessRoles, Z*) y sont créés,
+ * et l'affectation utilisateur -> rôle (UserRoles) se déduit des personas.
+ */
 entity BusinessProfiles : cuid, managed {
   name           : String(120);
   description    : String(1000);
   origin         : Origin default 'FREE';
   sourceTemplate : Association to lib.RoleTemplates;
   roles          : Composition of many ProfileRoles on roles.profile = $self;
+  // Persona importé (fichier Excel / texte) : point d'entrée du moteur de proposition
+  isPersona      : Boolean default false;
+  country        : String(2);
+  importSource   : String(255); // fichier d'origine
+  importLine     : Integer;
+  templates      : Composition of many PersonaTemplates on templates.profile = $self;
+}
+
+type TemplateLinkStatus : String(10) enum {
+  PROPOSED;    // suggéré par l'outil, à valider
+  VALIDATED;   // retenu par le consultant (ou fourni par le fichier)
+  REJECTED;    // écarté par le consultant
+}
+
+/** Rapprochement persona → Business Role Template SAP. */
+entity PersonaTemplates {
+  key profile  : Association to BusinessProfiles;
+  key template : Association to lib.RoleTemplates;
+      origin   : String(10) enum { FILE; SUGGESTED; MANUAL };
+      status   : TemplateLinkStatus default 'PROPOSED';
+      score    : Decimal(4, 2);
+      rank     : Integer;
+      matched  : String(500);   // mots rapprochés, ex. « comptable→accountant, fournisseurs→payable »
 }
 
 entity BusinessRoles : managed {
@@ -82,11 +112,23 @@ entity BusinessRoles : managed {
       catalogs       : Composition of many RoleCatalogs on catalogs.role = $self;    // vide pour un dérivé : hérité du maître
       restrictions   : Composition of many RoleRestrictions on restrictions.role = $self;
       derivedRoles   : Association to many BusinessRoles on derivedRoles.leadingRole = $self;
+      proposed       : Boolean default false; // créé par le moteur personas, non encore validé (régénérable)
+      sourceTemplates: String(500);           // templates d'origine des catalogues (moteur personas)
 }
 
 entity RoleCatalogs {
   key role    : Association to BusinessRoles;
   key catalog : Association to lib.BusinessCatalogs;
+      sourceTemplates : String(500);           // traçabilité : templates qui apportent ce catalogue
+}
+
+/** Catalogues retirés lors de la proposition d'un persona, avec leur motif (traçabilité). */
+entity PersonaRemovedCatalogs {
+  key profile   : Association to BusinessProfiles;
+  key catalog   : Association to lib.BusinessCatalogs;
+      reason    : String(20);  // DEPRECATED, SCOPE_NOT_USED
+      detail    : String(500);
+      templates : String(500);
 }
 
 entity RoleRestrictions : cuid {
@@ -98,6 +140,7 @@ entity RoleRestrictions : cuid {
   values          : String(2000); // valeurs / intervalles, séparés par ","
 }
 
+/** Persona -> rôles proposés (N:N : un rôle commun est partagé entre personas, jamais fusionné). Hors SAP. */
 entity ProfileRoles {
   key profile : Association to BusinessProfiles;
   key role    : Association to BusinessRoles;
@@ -113,11 +156,13 @@ entity Users {
       roles    : Composition of many UserRoles on roles.user = $self;
 }
 
+/** Matrice utilisateurs : utilisateur -> persona. Hors SAP, sert à déduire UserRoles. */
 entity UserProfiles {
   key user    : Association to Users;
   key profile : Association to BusinessProfiles;
 }
 
+/** Affectation utilisateur -> rôle : seule affectation qui existe dans SAP. */
 entity UserRoles {
   key user : Association to Users;
   key role : Association to BusinessRoles;
