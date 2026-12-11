@@ -1,0 +1,11 @@
+{
+  "name": "role-engineering-studio-v0.5.0-corrected-test",
+  "version": "0.5.0-corrected.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node tests/test-parser.mjs && node tests/test-validation.mjs && node tests/test-role-domain.mjs && node tests/test-ui-contract.mjs && node tests/test-xml-export.mjs",
+    "start": "node server.mjs"
+  }
+}

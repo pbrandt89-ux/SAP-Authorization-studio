@@ -1,0 +1,15 @@
+import { readFile } from 'node:fs/promises';
+const app=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
+const css=await readFile(new URL('../src/styles.css',import.meta.url),'utf8');
+const assert=(condition,message)=>{if(!condition)throw new Error(`FAIL: ${message}`);console.log(`PASS: ${message}`);};
+assert(app.includes("profile: ['Business Profile Designer'")&&app.includes("['profile','♙','Business Profiles']"),'Business Profiles est une étape principale de la navigation');
+assert(app.includes('Profil métier ≠ rôle SAP')&&app.includes('Profil métier')&&app.includes('Rôle SAP'),'l’interface distingue explicitement profil métier et rôle technique');
+assert(app.includes('Business Catalog Price Categories')&&app.includes('Individual Pricing (Add on)'),'la source FUE corrigée et les add-ons sont visibles');
+assert(app.includes('data-toggle-catalog')&&app.includes('Les applications sont masquées par défaut'),'les Business Catalogs utilisent un drill-down fermé par défaut');
+assert(app.includes('LICENSE DRIVER')&&app.includes('apply-license-split'),'les License Drivers et la séparation Core/Advanced sont actionnables');
+assert(app.includes('data-restriction-key')&&app.includes('Restriction Type ID'),'les Derived Roles utilisent les objets de restriction liés aux catalogues');
+assert(app.includes('V01 visual reference · dynamic model')&&app.includes("model.nodes.find(node=>node.id==='profile')"),'le Role Graph évolutif conserve la V01 comme référence visuelle');
+assert(app.includes('Profil → Rôle → Stratégie')&&app.includes("node.id==='catalogs'")&&app.includes("node.id==='restrictions'"),'le graph matérialise Profil → Rôle → Stratégie → Catalogues → Restrictions');
+assert(css.includes('.graph-v01-canvas')&&css.includes('radial-gradient')&&css.includes('.graph-node-details'),'le graph reprend le canvas pointillé et le panneau de détail V01');
+assert(app.includes('Role Validation')&&app.includes('download-sap-xml'),'le workflow de validation et l’export XML sont préservés');
+console.log(JSON.stringify({uiAssertions:10},null,2));

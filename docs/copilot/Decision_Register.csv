@@ -1,0 +1,16 @@
+﻿ID;Statut;Décision / question;Preuve / suite
+DEC-001;Validé;Distinguer le profil métier du rôle SAP technique.;"Baseline V0.5 corrected; tests role-domain."
+DEC-002;Validé;Conserver Master + Derived et Standalone.;V0.4.x puis V0.5 corrected.
+DEC-003;Validé;Utiliser Business Catalog Price Category comme source FUE autoritaire.;"Impact analysis 26/11; tests parser."
+DEC-004;Validé;Isoler Individual Pricing (Add on) de la hiérarchie FUE.;Tests parser et role-domain.
+DEC-005;Validé;Relier les restrictions aux Business Catalog IDs sélectionnés.;Tests parser/UI/XML.
+DEC-006;Validé;Validation fonctionnelle puis IAM.;Tests validation-workflow.
+DEC-007;Validé;Ne pas inventer les IDs opaques de restriction.;Test XML dédié.
+DEC-008;Validé;"Lever la stabilité graphique V04; garder V01 comme référence visuelle.";Décision datée du 25/11 dans la release.
+DEC-009;À homologuer;Convention ZM_/ZD_/ZS_/ZR_/ZU_ et longueurs finales.;À confirmer avec standards SAP du client.
+DEC-010;À re-challenger;Règles exactes de split Core/Advanced/Add-on.;Valider coûts, exploitabilité et seuils.
+DEC-011;À re-challenger;Sémantique Read/Write/Value Help et conversion R/W/F dans le XML.;Test d’import SAP cible requis.
+DEC-012;Ouvert;Architecture de production, persistance et identité.;Prototype actuel sans backend ni SSO.
+DEC-013;Ouvert;Source de vérité et fréquence de rafraîchissement des catalogues/IDs.;Photographie importée, pas d’API temps réel.
+DEC-014;Ouvert;Ruleset SoD officiel et processus de mitigation.;Fichier exemple uniquement.
+DEC-015;Ouvert;Canal d’intégration SAP/BTP et responsabilités d’exploitation.;Upload direct déclaré futur.

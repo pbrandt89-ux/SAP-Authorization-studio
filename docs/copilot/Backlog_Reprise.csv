@@ -1,0 +1,21 @@
+﻿Priorité;ID;Sujet;Description;Definition of Done
+P0;BL-001;Audit sécurité et architecture de production;"Remplacer le prototype local par une architecture homologuée; statuer frontend/backend, stockage, secrets, logs.";Architecture approuvée et ADR signés.
+P0;BL-002;Persistance et modèle de données;Base versionnée pour profils, propositions, validations, réservations d’IDs et audit.;"Rechargement sans perte; migrations testées."
+P0;BL-003;Authentification et RBAC;"SSO entreprise; rôles BPO, IAM Admin, lecteur, administrateur.";Tests d’accès positifs/négatifs et journalisation.
+P0;BL-004;Homologation XML SAP;Valider schéma, champs, restrictions, encodage et import dans l’environnement cible.;Import SAP accepté sur cas Master/Derived/Standalone.
+P0;BL-005;Fiabiliser unicité et réservation d’IDs;Transaction atomique et source SAP à jour.;Deux sessions concurrentes ne créent pas de collision.
+P0;BL-006;Jeu de tests de référence client;Sanitiser et figer données, attendus et cas limites.;Pack de tests approuvé par IAM et métier.
+P0;BL-007;CI/CD et contrôles de supply chain;Pipeline build/test/SAST/SCA/SBOM/signature.;Build reproductible et artefact signé.
+P1;BL-008;Connecteur d’import gouverné;Contrôles de schéma, version, provenance, volumétrie et erreurs ligne à ligne.;Rapport d’import exploitable et aucun échec silencieux.
+P1;BL-009;Moteur SoD complet;Charger un ruleset approuvé et ajouter mitigation/exceptions.;Couverture et faux positifs validés.
+P1;BL-010;Gestion des valeurs organisationnelles;Référentiels et suggestions contrôlées pour sociétés, usines, achats, ventes.;Aucune valeur libre non gouvernée selon règle.
+P1;BL-011;Historique et comparaison;Comparer versions d’un profil/rôle, données sources et XML.;Diff lisible avant approbation.
+P1;BL-012;Observabilité;Métriques d’import, erreurs, validations, exports et performance.;Dashboard et alertes définis.
+P1;BL-013;Tests E2E UI;Automatiser parcours nominal, correction, collision ID et export.;Exécution CI stable sur navigateurs cibles.
+P1;BL-014;RGPD et rétention;"Classifier owner/reviewer/commentaires; rétention et purge.";DPIA/registre et règles approuvées.
+P1;BL-015;Accessibilité et internationalisation;Audit WCAG, FR/EN, formats dates/nombres.;Aucune anomalie bloquante.
+P2;BL-016;Intégration SAP/BTP;Créer/téléverser les rôles après homologation sécurité.;Mode dry-run, idempotence et reprise.
+P2;BL-017;Catalogue de modèles métier;Bibliothèque de profils réutilisables avec ownership.;Publication et versioning gouvernés.
+P2;BL-018;Analyse d’impact release;Industrialiser comparaison release SAP et successeurs.;Rapport actionnable et traçable.
+P2;BL-019;Performance gros volumes;Web workers/streaming/cache si nécessaire.;SLA validés sur volumétrie cible.
+P2;BL-020;Packaging et déploiement;Conteneurisation et configuration par environnement.;Déploiement automatisé DEV/QA/PROD.

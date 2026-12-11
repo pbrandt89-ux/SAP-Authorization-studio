@@ -28,6 +28,15 @@ Format proposé (à valider avec l'utilisateur avant de figer) :
 Format proposé (à valider) : Excel, une ligne par règle. Colonnes `Rule ID`, `Description`, `Risk Level` (Low / Medium / High / Critical), puis le couple en conflit au niveau **catalogue** (`Business Catalog A`, `Business Catalog B`) ou **app** (`IAM App A`, `IAM App B`). Une règle au niveau app est évaluée via les catalogues qui contiennent l'app. Les 3 règles de `scripts/seed-demo.js` sont des exemples fictifs.
 Plus tard : export pour recréer les rôles dans SAP (Maintain Business Roles), déclinaison maître / dérivés.
 
+## Reprise de la version Copilot (11/12/2026)
+Une version antérieure (« IAM Role Engineering Studio », Copilot, V0.5.0 corrected) est conservée **en référence**, pas comme base de code :
+- `reference/copilot-v0.5.0/` : code navigateur et tests (tous verts), fixtures SAP (`BusinessRole_B6Z.xml` = export XML SAP de référence, AppList, registre de rôles). Ne pas l'exécuter en production ni le modifier : on **porte** les modules utiles dans CAP, avec leurs tests.
+- `docs/copilot/` : exigences FR-001 à FR-035, décisions DEC-001 à DEC-015, backlog BL-001 à BL-020, dossier de conception.
+- `docs/reprise-copilot.md` : ce qu'on prend, ce qu'on laisse, ce qu'on arbitre, et l'ordre de reprise.
+Vocabulaire commun : **profil métier = persona** (Business Profile chez Copilot). License Driver = catalogue déclencheur.
+
+**Ordre de travail validé par l'analyse** : (1) import des personas et rapprochement avec les templates ; (2) moteur de proposition avec deux granularités au choix (par palier de prix Core / Advanced / Add-on comme Copilot, ou par zone fonctionnelle × palier), stratégie Maître + dérivés ou Standalone, variante Add-on dédiée, License Drivers, analyse SoD ; (3) export XML SAP porté de `reference/copilot-v0.5.0/src/xml-export.js` avec contrôle des ID contre un registre importé ; (4) circuit de validation fonctionnelle puis IAM (`validation-workflow.js`) persisté avec piste d'audit.
+
 ## Principes non négociables
 1. **Moindre privilège** : uniquement les accès nécessaires.
 2. **Granularité** : plusieurs petits rôles plutôt qu'un gros rôle fourre-tout.
@@ -64,7 +73,8 @@ node scripts/export-static.js  # version statique de l'interface dans dist/
 - `srv/services.cds` : `LibraryService` (lecture), `DesignService`, `AnalysisService`.
 - `srv/analysis-service.js` : recherche, graphe, licences FUE + SoD, options de catalogue pour une app, **proposition de profils / rôles** (`proposeProfiles`, `applyProposal`) — point de départ du moteur prioritaire.
 - `scripts/` : import, démo, export statique, `local-api.js` (réimplémentation navigateur pour la version statique).
-- `docs/` : cadrage et analyses (lire `docs/cadrage.md`, `docs/analyse-extractions-iam.md` et `docs/gouvernance-iam-apports.md` avant de modifier le modèle).
+- `docs/` : cadrage et analyses (lire `docs/cadrage.md`, `docs/analyse-extractions-iam.md`, `docs/gouvernance-iam-apports.md` et `docs/reprise-copilot.md` avant de modifier le modèle).
+- `reference/copilot-v0.5.0/` : version Copilot en lecture seule (voir plus haut).
 
 ## Données sources (exports SAP, **en anglais obligatoirement**)
 Reconnus par leurs en-têtes, jamais par le nom de fichier. Clés = ID, jamais les libellés (libellés non uniques).

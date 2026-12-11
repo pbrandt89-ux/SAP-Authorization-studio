@@ -1,0 +1,36 @@
+﻿ID;Domaine;Exigence;Critère d’acceptation;Statut
+FR-001;Profil métier;Créer un Business Profile distinct du rôle SAP technique.;Le profil possède identifiant, département, owner et responsabilités.;Implémenté et testé
+FR-002;Profil métier;Associer un profil à un ou plusieurs rôles techniques.;Les variantes Core, Advanced et Add-on restent liées au même profil.;Implémenté et testé
+FR-003;Profil métier;Sélectionner des Scope Items comme responsabilités.;La liste provient des données chargées, sans valeur inventée.;Implémenté et testé
+FR-004;Fondation de données;Importer Role Template vers Business Catalog.;Colonnes obligatoires contrôlées et relations dédupliquées.;Implémenté et testé
+FR-005;Fondation de données;Importer Role Template vers Catalog vers IAM App.;Les applications restent rattachées aux catalogues du périmètre client.;Implémenté et testé
+FR-006;Fondation de données;Importer Business Catalog Price Category.;Jointure autoritaire sur Business Catalog ID.;Implémenté et testé
+FR-007;Fondation de données;Importer Catalog vers Restriction Objects.;Conserver Restriction Type ID, champ, Read, Write et Value Help.;Implémenté et testé
+FR-008;Fondation de données;Importer un registre de Business Role IDs SAP.;Les collisions doivent être détectées avant validation/export.;Implémenté et testé
+FR-009;Scoping;Lire une AppList SAP et détecter la release.;La release et les relations app/catalog/template/space/page sont reconstruites.;Implémenté et testé
+FR-010;Scoping;Lire un PDF de périmètre et extraire les Scope Items.;Le scoping réduit effectivement le dataset.;Implémenté et testé
+FR-011;FUE;Calculer le FUE effectif Self-Service < Core < Advanced.;Le maximum est calculé sur les catégories tarifaires réelles.;Implémenté et testé
+FR-012;FUE;Traiter Individual Pricing (Add on) séparément.;Un add-on ne relève pas artificiellement le niveau FUE.;Implémenté et testé
+FR-013;FUE;Identifier les License Drivers.;Les catalogues responsables du niveau effectif sont marqués.;Implémenté et testé
+FR-014;Conception de rôle;Proposer un split Core/Advanced/Add-on.;Un profil unique peut générer plusieurs rôles techniques.;Implémenté et testé
+FR-015;Conception de rôle;Supporter Master + Derived.;Le Derived hérite du Master et porte les restrictions configurables.;Implémenté et testé
+FR-016;Conception de rôle;Supporter Standalone.;Aucun Derived n’est généré pour cette stratégie.;Implémenté et testé
+FR-017;Nommage;Appliquer les préfixes ZM_, ZD_, ZS_/ZR_/ZU_.;Les IDs doivent être conformes et uniques.;"Implémenté; convention à homologuer"
+FR-018;Catalogues;Replier les IAM Apps par défaut.;Le drill-down ouvre explicitement les apps d’un catalogue.;Implémenté et testé
+FR-019;Restrictions;Proposer uniquement les restrictions liées aux catalogues choisis.;Aucun objet fixe de démonstration ne doit rester autoritaire.;Implémenté et testé
+FR-020;Restrictions;Saisir les valeurs organisationnelles.;"Le Studio ne les invente jamais; elles sont saisies ou importées.";Implémenté partiellement
+FR-021;Graphe;Afficher Profil > Rôle > Stratégie > rôles > catalogues > restrictions.;Nœuds interactifs, canvas pointillé et panneau de détail.;Implémenté et testé
+FR-022;Workflow;Soumettre à validation fonctionnelle.;"Checklist complète obligatoire; design verrouillé après soumission.";Implémenté et testé
+FR-023;Workflow;Soumettre ensuite à validation IAM.;La validation IAM n’est possible qu’après validation fonctionnelle.;Implémenté et testé
+FR-024;Workflow;Demander des corrections et rouvrir.;Les validations sont invalidées et le design redevient éditable.;Implémenté et testé
+FR-025;Audit;Conserver l’historique des décisions.;La piste d’audit comporte statut, reviewer, commentaires et transitions.;Implémenté en mémoire
+FR-026;Export;Générer un XML SAP ABAP.;Master, Derived, catalogues, apps et restrictions sont exportés.;Implémenté et testé
+FR-027;Export;Ne jamais inventer l’ID opaque d’une restriction.;La balise ID reste vide si la donnée n’existe pas.;Implémenté et testé
+FR-028;Exploitation;Exécuter la build fournie sans installation npm.;Node.js 20+ et démarrage local sur le port 4173.;Implémenté et vérifié
+FR-029;Persistance;Persister les profils, rôles, validations et audits.;Les données survivent au rechargement et sont historisées.;Non implémenté
+FR-030;Sécurité;Authentifier et autoriser BPO, IAM Admin et Admin technique.;RBAC, sessions, journalisation et moindre privilège.;Non implémenté
+FR-031;Intégration SAP;Téléverser ou créer les rôles via API/BTP.;Interface homologuée, reprise sur erreur et traçabilité.;Hors périmètre actuel
+FR-032;SoD;Évaluer les conflits SoD avec un ruleset complet.;Résultats explicables, exceptions et workflow de mitigation.;POC uniquement
+FR-033;Qualité;Versionner les imports et la configuration.;Chaque design référence ses versions de données.;Non implémenté
+FR-034;Qualité;Exporter/importer un dossier de conception.;Round-trip sans perte, avec schéma versionné.;À concevoir
+FR-035;Accessibilité;Respecter navigation clavier, contrastes et libellés.;Audit WCAG documenté et anomalies critiques corrigées.;À auditer
