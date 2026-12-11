@@ -93,7 +93,15 @@ Attention : certaines colonnes sont **propres au tenant du client** et non au st
 
 Volumes de référence (release 2608, à confirmer) : 141 templates, 1 377 catalogues (304 en lecture seule, 9 obsolètes), 6 752 IAM apps, 351 types de restriction, 409 scope items.
 
-## Moteur de proposition actuel (à faire évoluer pour les personas)
+## Moteur personas (prototype du 08/12/2026, **pas encore dans le dépôt**)
+Un prototype existe dans le dossier partagé du projet (`ads-personas/`), développé sur une version antérieure du dépôt. Il est à porter ici (étape 1 de l'ordre de travail), en l'alignant sur la convention de nommage ZU_ / ZR_ / ZS_ ci-dessous.
+- Page `app/personas.html`, service `PersonaService` (`/personas`, `srv/persona-service.js`), logique pure dans `srv/lib/persona-engine.js`, tests `test/personas.test.js` (22 tests au total dans cette version, dont 4 nécessitent seed-demo).
+- Modèle : `BusinessProfiles.isPersona` (+ pays, fichier source), `PersonaTemplates` (FILE / SUGGESTED / MANUAL ; PROPOSED / VALIDATED / REJECTED), `PersonaRemovedCatalogs` (motif de chaque retrait), `BusinessRoles.proposed` (rôle régénérable), `RoleCatalogs.sourceTemplates`, `SodRules.level` + `iamAppA/B`.
+- Par persona : union des catalogues des templates validés → épuration → `splitCatalogs` (même découpage que `applyProposal`) → réutilisation d'un rôle de contenu identique (partage), sinon création d'un rôle (le prototype nomme encore `Z_<zone>_<ADV|STD>`).
+- Scoping non qualifié (aucun « USED ») : pas de filtre de scoping, signalé dans la page.
+- Déclencheurs de licence : catalogues de la catégorie la plus haute du persona (aucun au palier le plus bas) ; alternative = catalogue d'un palier inférieur, non obsolète, compté dans le total FUE, portant les mêmes IAM apps.
+
+## Moteur de proposition par scoping (`proposeProfiles` / `applyProposal`)
 1. Périmètre = catalogues des scope items qualifiés « USED » + catalogues sans scope item (transverses).
 2. Templates candidats filtrés par pays (suffixe ISO `_FR`, `_US`…), score = part des catalogues du template dans le périmètre.
 3. Épuration : retrait des catalogues liés seulement à des scope items non utilisés et des catalogues obsolètes, avec motif.
