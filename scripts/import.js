@@ -247,7 +247,9 @@ async function importLibrary (dir, release) {
 
 async function parseScopePdf (file) {
   const pdf = require('pdf-parse')
-  const { text } = await pdf(fs.readFileSync(file))
+  // Uint8Array et non Buffer : pdf.js (pdf-parse 1.1.4) ignore le décalage mémoire du Buffer,
+  // non nul avec les Node récents (« bad XRef entry »).
+  const { text } = await pdf(new Uint8Array(fs.readFileSync(file)))
   const header = {}
   const items = new Map()
   let domain = null
@@ -311,6 +313,8 @@ async function importScope (file, env, dossier) {
     await importLibrary(args.dir, String(args.release))
   }
   if (args.scope) {
+    // Chemin du PDF : tel quel, sinon relatif au dossier des exports (--dir).
+    if (!fs.existsSync(args.scope) && args.dir && fs.existsSync(path.join(args.dir, args.scope))) args.scope = path.join(args.dir, args.scope)
     log(`Import du scoping depuis ${args.scope}`)
     await importScope(args.scope, args.env || 'DEV', args.dossier)
     if (args.release) await UPDATE('ads.Environments').set({ release_ID: String(args.release) }).where({ ID: args.env || 'DEV' })

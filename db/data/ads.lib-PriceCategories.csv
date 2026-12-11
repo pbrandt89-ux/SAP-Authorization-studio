@@ -1,0 +1,7 @@
+ID;rank;inFueTotal;defaultWeight
+Advanced;30;true;1
+Core;20;true;0.2
+Self Service;10;true;0.033333
+Individual Pricing (Add on);0;false;0
+Development Support;0;false;0
+Test;0;false;0

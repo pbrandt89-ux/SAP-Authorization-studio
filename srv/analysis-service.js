@@ -1,9 +1,8 @@
 const cds = require('@sap/cds')
 const { loadDesign, loadPricing, groupBy } = require('./lib/context')
+const { splitCatalogs, prefixOf, roleIdOf, areaOf } = require('./lib/persona-engine')
 
 const MAX_APPS_PER_CATALOG = 40
-const MIN_GROUP = 2                                   // taille minimale d'une zone avant regroupement
-const TRANSVERSE = new Set(['CA', 'CMD', 'CORE', 'A4C', 'BC']) // modules transverses
 const TYPES = ['PROFILE', 'ROLE', 'CATALOG', 'APP', 'TEMPLATE', 'SCOPE_ITEM', 'USER']
 
 module.exports = class AnalysisService extends cds.ApplicationService {
@@ -363,24 +362,7 @@ async function proposeProfiles ({ environment, minCoverage }) {
   return { environment, usedScopeItems: per.used.size, perimeterCatalogs: per.usedCats.size, proposals }
 }
 
-/**
- * Préfixe de la convention de nommage (présentation « Gouvernance et concept des autorisations ») :
- * ZU_ sans restriction (starter), ZM_ maître, ZD_ dérivé, ZS_ système / config / admin, ZR_ lecture seule.
- * Un rôle proposé depuis un template naît « sans restriction » ; il devient maître (ZM_) quand on le décline en dérivés.
- */
-const SYSTEM_TEMPLATES = /^SAP_BR_(ADMIN|CONF|CONFIG|BPC_EXPERT|EXTENSIBILITY|SYSTEM|ANALYTICS_SPECIALIST|APPL_SUP|BANK_INT|BUSINESS_PROCESS_SPEC)/
-function prefixOf (template, catalogs, readOnly) {
-  if (SYSTEM_TEMPLATES.test(template)) return 'ZS'
-  if (catalogs.length && catalogs.every(c => readOnly.has(c))) return 'ZR'
-  return 'ZU'
-}
-
-/** Zone fonctionnelle d'un catalogue, ex. SAP_FIN_BC_AP_INV_PROC_PC -> FIN_AP. */
-function areaOf (catalogId) {
-  const parts = catalogId.split('_')
-  const i = parts.indexOf('BC')
-  return i > 0 ? `${parts[1]}_${parts[i + 1] || 'GEN'}` : (parts[1] || 'GEN')
-}
+// prefixOf, areaOf et splitCatalogs sont partagés avec le moteur personas (srv/lib/persona-engine.js).
 
 async function applyProposal ({ template, environment, profileName }, req) {
   const per = await perimeter(environment)
@@ -393,24 +375,9 @@ async function applyProposal ({ template, environment, profileName }, req) {
   const cats = await SELECT.from('ads.lib.BusinessCatalogs').columns('ID', 'priceCategory_ID', 'component', 'readOnly').where({ ID: { in: p.kept } })
   const readOnly = new Set(cats.filter(c => c.readOnly).map(c => c.ID))
   const prices = new Map((await SELECT.from('ads.lib.PriceCategories')).map(x => [x.ID, x]))
-  // Découpage granulaire : une zone fonctionnelle x un palier de prix (les catalogues Advanced sont isolés).
-  // Les modules transverses sont regroupés par module ; une zone isolée (1 catalogue) rejoint
-  // le groupe « divers » de son module, pour éviter une poussière de rôles mono-catalogue.
-  const tierOf = c => (prices.get(c.priceCategory_ID)?.rank ?? 0) >= 30 ? 'ADV' : 'STD'
-  // Zone = composant d'application SAP sur deux niveaux (FI-AP, MM-PUR, LO-MD…) ; à défaut, déduite de l'ID.
-  const zoneOf = c => c.component ? c.component.split('-').slice(0, 2).join('_') : areaOf(c.ID)
-  const moduleOf = c => c.component ? c.component.split('-')[0] : (c.ID.split('_')[1] || 'GEN')
-  const areaCount = new Map()
-  for (const c of cats) { const k = `${zoneOf(c)}_${tierOf(c)}`; areaCount.set(k, (areaCount.get(k) || 0) + 1) }
-  const groups = new Map()
-  for (const c of cats) {
-    const tier = tierOf(c), mod = moduleOf(c)
-    let k = `${zoneOf(c)}_${tier}`
-    if (TRANSVERSE.has(mod)) k = `${mod}_${tier}`
-    else if (areaCount.get(k) < MIN_GROUP) k = `${mod}_MISC_${tier}`
-    if (!groups.has(k)) groups.set(k, [])
-    groups.get(k).push(c.ID)
-  }
+  // Découpage granulaire partagé avec le moteur personas : zone fonctionnelle x palier de prix
+  // (Advanced isolé), modules transverses regroupés, zones d'un seul catalogue en « divers ».
+  const groups = splitCatalogs(cats, id => prices.get(id)?.rank)
 
   // Réutilisation (partage) d'un rôle existant au contenu identique : jamais de fusion.
   const existing = await SELECT.from('ads.RoleCatalogs').columns('role_ID', 'catalog_ID')
@@ -425,9 +392,7 @@ async function applyProposal ({ template, environment, profileName }, req) {
     const s = sig(list)
     let roleId = roleBySig.get(s)
     if (roleId) { reused.push(roleId) } else {
-      roleId = `${prefixOf(template, list, readOnly)}_BR_${k}`
-      for (let i = 2; existingIds.has(roleId); i++) roleId = `${roleId.replace(/_\d{2}$/, '')}_${String(i).padStart(2, '0')}`
-      existingIds.add(roleId)
+      roleId = roleIdOf(prefixOf(template, list, readOnly), k, existingIds)
       await INSERT.into('ads.BusinessRoles').entries({
         ID: roleId, name: `${k.replace(/_(ADV|STD)$/, '').replace('_MISC', ' (divers)')} – ${k.endsWith('ADV') ? 'Advanced' : 'Standard'} (depuis ${template})`,
         roleType: 'STANDALONE', origin: 'TEMPLATE', sourceTemplate_ID: template

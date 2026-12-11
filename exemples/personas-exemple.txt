@@ -1,0 +1,5 @@
+Comptable fournisseurs;SAP_BR_AP_ACCOUNTANT
+Acheteur;SAP_BR_PURCHASER
+Trésorier
+Comptable général
+Magasinier

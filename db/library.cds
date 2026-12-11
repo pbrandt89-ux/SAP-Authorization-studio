@@ -96,11 +96,20 @@ entity ScopeItemCatalogs {
   key catalog   : Association to BusinessCatalogs;
 }
 
-/** Règles SoD standard du cabinet (conflit entre deux catalogues). */
+/**
+ * Règles SoD (conflit entre deux catalogues, ou entre deux IAM apps).
+ * Une règle au niveau app est évaluée via les catalogues qui contiennent l'app.
+ * À terme : règles propres au dossier, à déplacer côté dossier (cf. CLAUDE.md).
+ */
 entity SodRules {
   key ID       : String(40);
       name     : String(255);
+      level    : String(10) enum { CATALOG; APP } default 'CATALOG';
       catalogA : Association to BusinessCatalogs;
       catalogB : Association to BusinessCatalogs;
+      iamAppA  : String(80);
+      iamAppB  : String(80);
       severity : String(10) enum { LOW; MEDIUM; HIGH; CRITICAL };
+      importedAt : Timestamp;
+      source     : String(255); // fichier d'origine
 }
