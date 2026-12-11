@@ -12,6 +12,13 @@ test('areaOf : zone fonctionnelle d\'un catalogue', () => {
   assert.strictEqual(A.areaOf('SAP_CA_BC_AA_JE_CONFIG_PC'), 'CA_AA')
 })
 
+test('prefixOf : convention de nommage ZU / ZR / ZS', () => {
+  const ro = new Set(['C_RO'])
+  assert.strictEqual(A.prefixOf('SAP_BR_PURCHASER', ['C_RO', 'C_RW'], ro), 'ZU')
+  assert.strictEqual(A.prefixOf('SAP_BR_PURCHASER', ['C_RO'], ro), 'ZR')
+  assert.strictEqual(A.prefixOf('SAP_BR_ADMINISTRATOR', ['C_RW'], ro), 'ZS')
+})
+
 test('purge : retire les catalogues obsolètes', () => {
   const per = { scopeOfCatalog: new Map(), usedCats: new Set(), deprecated: new Map([['C_OLD', '2608']]) }
   const r = A.purge(['C_OLD', 'C_OK'], per)

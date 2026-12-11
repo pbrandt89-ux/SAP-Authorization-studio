@@ -36,21 +36,26 @@ const cds = require('@sap/cds')
     console.log(`  Profil « ${name} » : ${r.createdRoles.length} rôles créés, ${r.sharedRoles.length} partagés, ${r.removedCatalogs.length} catalogues retirés`)
   }
 
-  // 4. Maître / dérivés : le rôle AP Advanced devient maître, dérivés par société.
-  const apRole = (await SELECT.from('ads.BusinessRoles').where`ID like 'Z_FI_AP_ADV%' or ID like 'Z_FIN_AP_ADV%'`.orderBy('ID'))[0]
-  if (apRole) {
-    await UPDATE('ads.BusinessRoles').set({ roleType: 'LEADING' }).where({ ID: apRole.ID })
-    const cats = (await SELECT.from('ads.RoleCatalogs').where({ role_ID: apRole.ID })).map(c => c.catalog_ID)
+  // 4. Maître / dérivés (convention ZM_ / ZD_) : le rôle AP Advanced est décliné par société.
+  const src = (await SELECT.from('ads.BusinessRoles').where`ID like 'ZU_BR_FI_AP_ADV%'`.orderBy('ID'))[0]
+  let apRole
+  if (src) {
+    const cats = (await SELECT.from('ads.RoleCatalogs').where({ role_ID: src.ID })).map(c => c.catalog_ID)
+    apRole = { ID: src.ID.replace(/^ZU_/, 'ZM_'), name: src.name.replace(' (depuis', ' – maître (depuis') }
+    await INSERT.into('ads.BusinessRoles').entries({ ID: apRole.ID, name: apRole.name, roleType: 'LEADING', origin: 'TEMPLATE', sourceTemplate_ID: src.sourceTemplate_ID })
+    await INSERT.into('ads.RoleCatalogs').entries(cats.map(c => ({ role_ID: apRole.ID, catalog_ID: c })))
     const rt = await SELECT.one.from('ads.lib.CatalogRestrictions').where({ catalog_ID: { in: cats }, field: { like: '%Company Code%' } })
     for (const [cc, label] of [['FR01', 'France'], ['US01', 'USA']]) {
-      const id = `${apRole.ID}_${cc}`
+      const id = `${apRole.ID.replace(/^ZM_/, 'ZD_')}_${cc}`
       await INSERT.into('ads.BusinessRoles').entries({
         ID: id, name: `${apRole.name} – ${label}`, roleType: 'DERIVED', leadingRole_ID: apRole.ID, origin: 'TEMPLATE'
       })
       if (rt) await INSERT.into('ads.RoleRestrictions').entries({ ID: cds.utils.uuid(), role_ID: id, restrictionType_ID: rt.restrictionType_ID, field: rt.field, accessLevel: 'WRITE', values: cc })
     }
-    // Le profil pointe désormais sur le dérivé France plutôt que sur le maître.
-    await UPDATE('ads.ProfileRoles').set({ role_ID: `${apRole.ID}_FR01` }).where({ role_ID: apRole.ID, profile_ID: profiles['Comptable fournisseurs'] })
+    // Le profil pointe sur le dérivé France ; le rôle « sans restriction » d'origine n'est plus utilisé.
+    await UPDATE('ads.ProfileRoles').set({ role_ID: `${apRole.ID.replace(/^ZM_/, 'ZD_')}_FR01` }).where({ role_ID: src.ID, profile_ID: profiles['Comptable fournisseurs'] })
+    const stillUsed = await SELECT.one.from('ads.ProfileRoles').where({ role_ID: src.ID })
+    if (!stillUsed) { await DELETE.from('ads.RoleCatalogs').where({ role_ID: src.ID }); await DELETE.from('ads.BusinessRoles').where({ ID: src.ID }) }
   }
 
   // 5. Utilisateurs fictifs.

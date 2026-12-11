@@ -64,7 +64,7 @@ node scripts/export-static.js  # version statique de l'interface dans dist/
 - `srv/services.cds` : `LibraryService` (lecture), `DesignService`, `AnalysisService`.
 - `srv/analysis-service.js` : recherche, graphe, licences FUE + SoD, options de catalogue pour une app, **proposition de profils / rôles** (`proposeProfiles`, `applyProposal`) — point de départ du moteur prioritaire.
 - `scripts/` : import, démo, export statique, `local-api.js` (réimplémentation navigateur pour la version statique).
-- `docs/` : cadrage et analyses (lire `docs/cadrage.md` et `docs/analyse-extractions-iam.md` avant de modifier le modèle).
+- `docs/` : cadrage et analyses (lire `docs/cadrage.md`, `docs/analyse-extractions-iam.md` et `docs/gouvernance-iam-apports.md` avant de modifier le modèle).
 
 ## Données sources (exports SAP, **en anglais obligatoirement**)
 Reconnus par leurs en-têtes, jamais par le nom de fichier. Clés = ID, jamais les libellés (libellés non uniques).
@@ -88,13 +88,21 @@ Volumes de référence (release 2608, à confirmer) : 141 templates, 1 377 catal
 2. Templates candidats filtrés par pays (suffixe ISO `_FR`, `_US`…), score = part des catalogues du template dans le périmètre.
 3. Épuration : retrait des catalogues liés seulement à des scope items non utilisés et des catalogues obsolètes, avec motif.
 4. Découpage : zone = composant SAP sur 2 niveaux (FI-AP, MM-PUR, LO-MD…) × palier de prix (Advanced isolé) ; modules transverses (CA, CMD, CORE, A4C, BC) regroupés ; zones d'un seul catalogue regroupées en « divers » du module.
-5. Partage : un rôle au contenu identique déjà existant est réutilisé (jamais de fusion). Nommage provisoire `Z_<zone>_<ADV|STD>`.
+5. Partage : un rôle au contenu identique déjà existant est réutilisé (jamais de fusion).
+6. Nommage (convention de la présentation de gouvernance, `docs/gouvernance-iam-apports.md`) : **ZU_** sans restriction, **ZM_** maître, **ZD_** dérivé, **ZS_** système / config / admin, **ZR_** lecture seule ; suffixes pays / société / organisation. Le prototype produit `ZU_BR_<zone>_<ADV|STD>` (ou `ZR_` si tous les catalogues sont en lecture seule, `ZS_` pour un template d'administration) ; la partie après le préfixe reste à valider.
 Constats utiles : presque tous les templates contiennent un catalogue Advanced (tout utilisateur devient « Advanced ») ; un template standard peut contenir un conflit SoD à lui seul.
+
+## Règles issues de la présentation de gouvernance (11/12/2026)
+- Les templates SAP_BR_* **ne s'affectent jamais** aux utilisateurs : ce sont des références pour créer les rôles Z*.
+- Chaque rôle a une **catégorie de prix** (la plus haute de ses catalogues), affichée avec les libellés SAP : Étendue (Advanced), Central (Core), Self-Service, Développeur.
+- FUE : Étendue 1:1, Central 1:5, Self-Service 1:30, **Développeur 2:1** ; Digital Access hors FUE.
+- Un rôle porte des **catégories d'accès** pour Écriture / Lecture / Aide à la saisie : Unrestricted / Restricted / No Access (à ajouter au modèle).
+- Les cinq piliers de gouvernance (licences, SoD, conformité-audit, cycle de vie, standardisation) cadrent la feuille de route ; seuls licences, SoD et traçabilité concernent la priorité actuelle.
 
 ## Décisions et points ouverts
 Décisions D1–D17 détaillées dans `docs/cadrage.md`. Points ouverts principaux :
 - format exact des fichiers de personas et de règles SoD ;
-- règle de découpage et convention de nommage des rôles ;
+- règle de découpage des rôles ; partie de l'ID après le préfixe ZU_ / ZM_ / ZD_ / ZS_ / ZR_ ;
 - release réelle du tenant pilote (2608 probable) ;
 - pondération FUE du contrat pilote (défaut 1 / 0,2 / 1/30) ; modèle PUPM (second client) ;
 - interprétation « catalogue sans scope item = transverse ».

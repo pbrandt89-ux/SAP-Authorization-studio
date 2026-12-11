@@ -363,6 +363,18 @@ async function proposeProfiles ({ environment, minCoverage }) {
   return { environment, usedScopeItems: per.used.size, perimeterCatalogs: per.usedCats.size, proposals }
 }
 
+/**
+ * Préfixe de la convention de nommage (présentation « Gouvernance et concept des autorisations ») :
+ * ZU_ sans restriction (starter), ZM_ maître, ZD_ dérivé, ZS_ système / config / admin, ZR_ lecture seule.
+ * Un rôle proposé depuis un template naît « sans restriction » ; il devient maître (ZM_) quand on le décline en dérivés.
+ */
+const SYSTEM_TEMPLATES = /^SAP_BR_(ADMIN|CONF|CONFIG|BPC_EXPERT|EXTENSIBILITY|SYSTEM|ANALYTICS_SPECIALIST|APPL_SUP|BANK_INT|BUSINESS_PROCESS_SPEC)/
+function prefixOf (template, catalogs, readOnly) {
+  if (SYSTEM_TEMPLATES.test(template)) return 'ZS'
+  if (catalogs.length && catalogs.every(c => readOnly.has(c))) return 'ZR'
+  return 'ZU'
+}
+
 /** Zone fonctionnelle d'un catalogue, ex. SAP_FIN_BC_AP_INV_PROC_PC -> FIN_AP. */
 function areaOf (catalogId) {
   const parts = catalogId.split('_')
@@ -378,7 +390,8 @@ async function applyProposal ({ template, environment, profileName }, req) {
   const p = purge(tcs.map(x => x.catalog_ID), per)
   if (!p.kept.length) return req.reject(400, 'Aucun catalogue conservé après épuration.')
 
-  const cats = await SELECT.from('ads.lib.BusinessCatalogs').columns('ID', 'priceCategory_ID', 'component').where({ ID: { in: p.kept } })
+  const cats = await SELECT.from('ads.lib.BusinessCatalogs').columns('ID', 'priceCategory_ID', 'component', 'readOnly').where({ ID: { in: p.kept } })
+  const readOnly = new Set(cats.filter(c => c.readOnly).map(c => c.ID))
   const prices = new Map((await SELECT.from('ads.lib.PriceCategories')).map(x => [x.ID, x]))
   // Découpage granulaire : une zone fonctionnelle x un palier de prix (les catalogues Advanced sont isolés).
   // Les modules transverses sont regroupés par module ; une zone isolée (1 catalogue) rejoint
@@ -412,8 +425,8 @@ async function applyProposal ({ template, environment, profileName }, req) {
     const s = sig(list)
     let roleId = roleBySig.get(s)
     if (roleId) { reused.push(roleId) } else {
-      roleId = `Z_${k}`
-      for (let i = 2; existingIds.has(roleId); i++) roleId = `Z_${k}_${String(i).padStart(2, '0')}`
+      roleId = `${prefixOf(template, list, readOnly)}_BR_${k}`
+      for (let i = 2; existingIds.has(roleId); i++) roleId = `${roleId.replace(/_\d{2}$/, '')}_${String(i).padStart(2, '0')}`
       existingIds.add(roleId)
       await INSERT.into('ads.BusinessRoles').entries({
         ID: roleId, name: `${k.replace(/_(ADV|STD)$/, '').replace('_MISC', ' (divers)')} – ${k.endsWith('ADV') ? 'Advanced' : 'Standard'} (depuis ${template})`,
@@ -436,4 +449,4 @@ async function applyProposal ({ template, environment, profileName }, req) {
 
 function round (x, n) { const f = 10 ** n; return Math.round(x * f) / f }
 
-module.exports.internals = { graphData, applyProposal, areaOf, purge, search, userAnalysis, licenseSummary, catalogOptionsForApp, proposeProfiles }
+module.exports.internals = { graphData, applyProposal, prefixOf, areaOf, purge, search, userAnalysis, licenseSummary, catalogOptionsForApp, proposeProfiles }
