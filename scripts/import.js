@@ -247,7 +247,9 @@ async function importLibrary (dir, release) {
 
 async function parseScopePdf (file) {
   const pdf = require('pdf-parse')
-  const { text } = await pdf(fs.readFileSync(file))
+  // Uint8Array et non Buffer : pdf.js (pdf-parse 1.1.4) ignore le décalage mémoire du Buffer,
+  // non nul avec les Node récents (« bad XRef entry »).
+  const { text } = await pdf(new Uint8Array(fs.readFileSync(file)))
   const header = {}
   const items = new Map()
   let domain = null

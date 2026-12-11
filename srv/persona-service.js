@@ -341,7 +341,8 @@ async function report (environment) {
       return {
         role: rid, name: r?.name, proposed: !!r?.proposed, roleType: r?.roleType,
         license: lic.category, fue: lic.fue,
-        sharedWith: (design.profilesOfRole.get(rid) || []).filter(x => x !== p.ID).map(x => personaName.get(x) || design.profiles.get(x)?.name || x),
+        // Noms dédupliqués ; un profil non persona (démo, scoping) homonyme est marqué pour ne pas se confondre avec ce persona.
+        sharedWith: [...new Set((design.profilesOfRole.get(rid) || []).filter(x => x !== p.ID).map(x => personaName.get(x) || `${design.profiles.get(x)?.name || x} (profil hors import)`))],
         catalogs: catalogs.map(c => ({ catalog: c, name: cat.get(c)?.name, priceCategory: cat.get(c)?.priceCategory_ID, readOnly: !!cat.get(c)?.readOnly, sourceTemplates: srcOf.get(`${rid}|${c}`) || null }))
           .sort((a, b) => (priceOf(b.catalog)?.rank ?? 0) - (priceOf(a.catalog)?.rank ?? 0) || a.catalog.localeCompare(b.catalog))
       }
