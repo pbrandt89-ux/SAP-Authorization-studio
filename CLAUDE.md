@@ -62,7 +62,7 @@ npm install
 node scripts/import.js --reset --dir <dossier d'exports> --release 2608 --scope "<scope>.pdf" --env DEV --dossier WAGA
 node scripts/seed-demo.js      # données FICTIVES : usage du scoping, 3 profils, maître/dérivés, 5 utilisateurs, 3 règles SoD
 npm start                      # http://localhost:4004/index.html
-npm test                       # node --test (9 tests)
+npm test                       # node --test (10 tests)
 node scripts/export-static.js  # version statique de l'interface dans dist/
 ```
 `scripts/import.js` est un outil de développement : **en cible, les imports se font dans l'application web** (dépôt de fichiers, reconnaissance par en-têtes, aperçu, validation, historique).
@@ -110,7 +110,7 @@ Constats utiles : presque tous les templates contiennent un catalogue Advanced (
 - Les cinq piliers de gouvernance (licences, SoD, conformité-audit, cycle de vie, standardisation) cadrent la feuille de route ; seuls licences, SoD et traçabilité concernent la priorité actuelle.
 
 ## Décisions et points ouverts
-Décisions D1–D17 détaillées dans `docs/cadrage.md`. Points ouverts principaux :
+Décisions D1–D19 détaillées dans `docs/cadrage.md` (index de la documentation : `docs/README.md`). Points ouverts principaux :
 - format exact des fichiers de personas et de règles SoD ;
 - règle de découpage des rôles ; partie de l'ID après le préfixe ZU_ / ZM_ / ZD_ / ZS_ / ZR_ ;
 - release réelle du tenant pilote (2608 probable) ;
